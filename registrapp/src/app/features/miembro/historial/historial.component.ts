@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MarcoMovilComponent } from '../../../shared/components/marco-movil/marco-movil.component';
-import { SupabaseService } from '../../../core/services/supabase.service';
+import { AsistenciaPersonaService } from '../../../core/services/asistencia-persona.service';
+import { AsistenciaAsignaturasComponent } from '../../../shared/components/asistencia-asignaturas/asistencia-asignaturas.component';
+import type { ResumenAsistenciaClase } from '../../../core/utils/asistencia-asignatura';
 import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { calcularMetricas, type EstadoAsistencia, type FilaDetalleAsistencia } from '../../../core/utils/metricas-asistencia';
@@ -10,17 +12,18 @@ type Filtro = 'todos' | EstadoAsistencia;
 @Component({
   selector: 'app-historial',
   standalone: true,
-  imports: [MarcoMovilComponent],
+  imports: [MarcoMovilComponent, AsistenciaAsignaturasComponent],
   templateUrl: './historial.component.html',
   styleUrl: './historial.component.scss'
 })
 export class HistorialComponent {
-  private readonly supabase = inject(SupabaseService).client;
+  private readonly asistencia = inject(AsistenciaPersonaService);
   private readonly auth = inject(AuthService);
   readonly terminologia = inject(TerminologiaService);
 
   readonly cargando = signal(true);
   readonly filas = signal<FilaDetalleAsistencia[]>([]);
+  readonly resumenes = signal<ResumenAsistenciaClase[]>([]);
   readonly filtro = signal<Filtro>('todos');
 
   readonly metricas = computed(() => calcularMetricas(this.filas()));
@@ -62,9 +65,9 @@ export class HistorialComponent {
     }
 
     // RLS limita v_asistencia_detalle a las propias filas de un miembro (Fase 5.5).
-    const { data } = await this.supabase.from('v_asistencia_detalle').select('*').eq('usuario_id', usuario.id);
-
-    this.filas.set((data as FilaDetalleAsistencia[]) ?? []);
+    const datos = await this.asistencia.cargar(usuario);
+    this.filas.set(datos.filas);
+    this.resumenes.set(datos.resumenes);
     this.cargando.set(false);
   }
 }

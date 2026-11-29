@@ -47,8 +47,8 @@
     margin-bottom: 4px;
 
     &.exito {
-      background: #eaf9d9;
-      color: #5c8a1c;
+      background: var(--rp-accent-soft);
+      color: var(--rp-accent-strong);
     }
   }
 

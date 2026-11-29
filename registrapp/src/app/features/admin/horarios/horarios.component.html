@@ -1,0 +1,145 @@
+<div class="encabezado">
+  <div>
+    <h1>Horarios</h1>
+    <p class="subtitulo">
+      @if (terminologia.esEducativa()) {
+        Arma la plantilla semanal: qué asignatura se dicta cada día, en qué curso y a qué hora. Los profesores y los alumnos la ven en su cuenta y
+        el profesor parte con la clase que le toca.
+      } @else {
+        Define la jornada de cada departamento. Los jefes de área y los empleados la ven en su cuenta.
+      }
+    </p>
+  </div>
+  <div class="acciones-cabecera">
+    <button pButton type="button" icon="pi pi-upload" severity="secondary" [outlined]="true" (click)="mostrarCarga.set(true)">Carga masiva</button>
+    <button pButton type="button" icon="pi pi-plus" (click)="abrirNuevo()" [disabled]="!hayEleccion() || opcionesBloque().length === 0">Agregar bloque</button>
+  </div>
+</div>
+
+@if (errorCarga()) {
+  <p-message severity="error" [text]="errorCarga()!" />
+}
+
+<div class="controles">
+  <div class="vistas" role="radiogroup" aria-label="Ver el horario por">
+    <button type="button" role="radio" [attr.aria-checked]="vista() === 'grupo'" [class.activa]="vista() === 'grupo'" (click)="cambiarVista('grupo')">
+      Por {{ terminologia.grupo().toLowerCase() }}
+    </button>
+    <button
+      type="button"
+      role="radio"
+      [attr.aria-checked]="vista() === 'responsable'"
+      [class.activa]="vista() === 'responsable'"
+      (click)="cambiarVista('responsable')"
+    >
+      Por {{ terminologia.responsable().toLowerCase() }}
+    </button>
+  </div>
+
+  <div class="selector">
+    <label for="entidad">{{ vista() === 'grupo' ? terminologia.grupo() : terminologia.responsable() }}</label>
+    <p-select
+      inputId="entidad"
+      [options]="opcionesEntidad()"
+      optionLabel="nombre"
+      optionValue="id"
+      [ngModel]="entidadElegida()"
+      (ngModelChange)="elegirEntidad($event)"
+      [placeholder]="'Elige ' + (vista() === 'grupo' ? terminologia.grupo() : terminologia.responsable()).toLowerCase()"
+      appendTo="body"
+    />
+  </div>
+</div>
+
+@if (cargando()) {
+  <p class="cargando">Cargando horario…</p>
+} @else {
+  @if (textoVacio()) {
+    <p-message severity="info" [text]="textoVacio()" />
+  }
+
+  @if (hayEleccion()) {
+    <app-calendario-horario
+      [bloques]="bloquesVisibles()"
+      [diasNoLectivos]="contexto().diasNoLectivos"
+      [periodo]="periodo()"
+      [planificaciones]="contexto().planificaciones"
+      [editable]="opcionesBloque().length > 0"
+      [mostrarCurso]="vista() === 'responsable'"
+      [mostrarResponsable]="vista() === 'grupo'"
+      [nombreSinAsignatura]="terminologia.sesion()"
+      (agregar)="abrirNuevo($event)"
+      (elegir)="abrirEditar($event)"
+    />
+
+    @if (bloquesVisibles().length === 0 && opcionesBloque().length > 0) {
+      <p class="sin-bloques">
+        Todavía no hay bloques. Usa <strong>Agregar bloque</strong>, o el <strong>+</strong> de cada día.
+      </p>
+    }
+  }
+}
+
+<p-dialog
+  [header]="editando() ? 'Editar bloque' : 'Nuevo bloque'"
+  [(visible)]="mostrarDialogo"
+  [modal]="true"
+  [style]="{ width: '440px', maxWidth: '92vw' }"
+>
+  <form class="form-bloque" [formGroup]="form" (ngSubmit)="guardar()">
+    <div class="campo">
+      <label for="opcion">{{ terminologia.esEducativa() ? terminologia.asignatura() : terminologia.grupo() }}</label>
+      <p-select
+        inputId="opcion"
+        formControlName="opcion"
+        [options]="opcionesBloque()"
+        optionLabel="etiqueta"
+        optionValue="valor"
+        [placeholder]="terminologia.esEducativa() ? 'Elige la asignatura' : 'Elige el departamento'"
+        [disabled]="!!editando()"
+        appendTo="body"
+      />
+    </div>
+
+    @if (form.controls.fecha.value) {
+      <div class="campo">
+        <label for="fecha">Fecha de la reposición</label>
+        <input pInputText id="fecha" type="date" formControlName="fecha" />
+      </div>
+    } @else {
+      <div class="campo">
+        <label for="dia">Día</label>
+        <p-select inputId="dia" formControlName="dia_semana" [options]="dias" optionLabel="largo" optionValue="numero" appendTo="body" />
+      </div>
+    }
+
+    <div class="fila-horas">
+      <div class="campo">
+        <label for="inicio">Inicio</label>
+        <input pInputText id="inicio" type="time" step="300" formControlName="hora_inicio" (change)="alCambiarInicio()" />
+      </div>
+      <div class="campo">
+        <label for="fin">Término</label>
+        <input pInputText id="fin" type="time" step="300" formControlName="hora_fin" />
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="sala">Sala o lugar <span class="opcional">(opcional)</span></label>
+      <input pInputText id="sala" formControlName="sala" maxlength="40" placeholder="Ej: 201" />
+    </div>
+
+    @if (errorDialogo()) {
+      <p-message severity="error" [text]="errorDialogo()!" />
+    }
+
+    <div class="acciones-dialogo">
+      @if (editando()) {
+        <button pButton type="button" severity="danger" [text]="true" icon="pi pi-trash" (click)="confirmarEliminar()">Quitar</button>
+      }
+      <button pButton type="submit" [loading]="guardando()" [disabled]="guardando()">{{ editando() ? 'Guardar cambios' : 'Agregar' }}</button>
+    </div>
+  </form>
+</p-dialog>
+
+<app-carga-masiva-horarios [(visible)]="mostrarCarga" [bloques]="bloques()" (cargado)="alCargarMasivo()" />

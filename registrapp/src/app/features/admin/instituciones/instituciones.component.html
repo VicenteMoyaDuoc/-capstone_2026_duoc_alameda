@@ -3,11 +3,6 @@
     <h1>Institución</h1>
     <p class="subtitulo">Datos generales y configuración</p>
   </div>
-  @if (!cargando()) {
-    <button pButton type="submit" form="form-institucion" [loading]="guardando()" [disabled]="guardando()">
-      Guardar cambios
-    </button>
-  }
 </div>
 
 @if (!cargando()) {
@@ -62,6 +57,49 @@
         </div>
       </section>
     </div>
+
+    @if (paletaDisponible()) {
+      <section class="panel">
+        <header class="panel-cab">
+          <h2>Apariencia</h2>
+          <p>
+            Elige los colores de la plataforma para toda tu institución. Los verdes, amarillos y rojos que indican
+            puntualidad, tardanza y ausencia no cambian.
+          </p>
+        </header>
+        <div class="panel-cuerpo">
+          <div class="paletas" role="radiogroup" aria-label="Paleta de colores">
+            @for (p of paletas; track p.id) {
+              <button
+                type="button"
+                class="paleta"
+                role="radio"
+                [attr.aria-checked]="paletaElegida() === p.id"
+                [class.elegida]="paletaElegida() === p.id"
+                [attr.data-paleta]="p.id"
+                (click)="elegirPaleta(p.id)"
+              >
+                <span class="muestra" aria-hidden="true">
+                  <span class="m-ink"><i class="m-acento"></i><i class="m-linea"></i><i class="m-linea m-corta"></i></span>
+                  <span class="m-cuerpo">
+                    <i class="m-tarjeta"><b class="m-barra"></b></i>
+                    <i class="m-boton"></i>
+                  </span>
+                </span>
+                <span class="paleta-nombre">
+                  {{ p.nombre }}
+                  @if (paletaElegida() === p.id) {
+                    <i class="pi pi-check-circle" aria-hidden="true"></i>
+                  }
+                </span>
+                <span class="paleta-desc">{{ p.descripcion }}</span>
+              </button>
+            }
+          </div>
+          <span class="ayuda">Al elegir una paleta se ve de inmediato; para aplicarla a todos los usuarios tienes que guardar los cambios.</span>
+        </div>
+      </section>
+    }
 
     <section class="panel">
       <header class="panel-cab">
@@ -174,5 +212,15 @@
         </div>
       }
     </section>
+
+    @if (hayCambios()) {
+      <div class="barra-cambios" role="status">
+        <span class="barra-texto"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> Tienes cambios sin guardar</span>
+        <span class="barra-acciones">
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="guardando()" (click)="descartar()">Descartar</button>
+          <button pButton type="submit" [loading]="guardando()" [disabled]="guardando()">Guardar cambios</button>
+        </span>
+      </div>
+    }
   </form>
 }

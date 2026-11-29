@@ -52,8 +52,8 @@
 }
 
 .indicador-bueno {
-  background: #eaf9d9;
-  color: #3f7d1c;
+  background: var(--rp-accent-soft);
+  color: var(--rp-accent-strong);
 }
 
 .indicador-regular {
@@ -71,8 +71,8 @@
   font-weight: 600;
   padding: 3px 9px;
   border-radius: 2px;
-  background: #eaf9d9;
-  color: #3f7d1c;
+  background: var(--rp-accent-soft);
+  color: var(--rp-accent-strong);
 
   &.estado-tardanza {
     background: #fdecc8;
@@ -227,7 +227,7 @@
 
   .ranking-barra {
     height: 10px;
-    background: #e9eae4;
+    background: var(--rp-track);
 
     i {
       display: block;

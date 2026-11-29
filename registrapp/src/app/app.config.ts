@@ -8,23 +8,13 @@ import Aura from '@primeng/themes/aura';
 import { definePreset } from '@primeng/themes';
 
 import { routes } from './app.routes';
+import { presetDePaleta } from './core/utils/tema-primeng';
 
+// Preset inicial: paleta Lima. PaletaService lo actualiza con la paleta de la institución al iniciar sesión.
 const RegistrappPreset = definePreset(Aura, {
   semantic: {
     borderRadius: { none: '0', xs: '2px', sm: '2px', md: '2px', lg: '2px', xl: '2px' },
-    primary: {
-      50: '#fbffe8',
-      100: '#f4ffc4',
-      200: '#e9ff8f',
-      300: '#d9fa5c',
-      400: '#c6f135',
-      500: '#a8d61e',
-      600: '#87ad16',
-      700: '#688516',
-      800: '#556918',
-      900: '#485819',
-      950: '#26310a'
-    }
+    ...presetDePaleta('#c6f135', '#16171c', '#3f7d1c').semantic
   }
 });
 

@@ -1,19 +1,4 @@
-:root {
-  --rp-ink: #16171c;
-  --rp-ink-soft: #202128;
-  --rp-ink-border: #2b2c34;
-  --rp-accent: #c6f135;
-  --rp-accent-ink: #16171c;
-  --rp-bg: #f3f4ef;
-  --rp-surface: #ffffff;
-  --rp-border: #e7e8e2;
-  --rp-text: #16171c;
-  --rp-text-muted: #6f7168;
-  --rp-radius-lg: 2px;
-  --rp-radius-md: 2px;
-  --rp-radius-sm: 2px;
-  --rp-shadow-card: none;
-}
+@use './paletas';
 
 * {
   box-sizing: border-box;

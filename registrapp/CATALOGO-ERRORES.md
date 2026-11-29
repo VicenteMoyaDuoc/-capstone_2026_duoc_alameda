@@ -94,6 +94,9 @@ El bloqueo temporal es solo una ayuda de la interfaz: la protección real contra
 | `ASIGNATURA_DUPLICADA` | Ya existe una asignatura con ese nombre en el curso. | Ya hay una asignatura con ese nombre en el curso | No |
 | `GRUPO_DUPLICADO` | Ya existe un curso o departamento con ese nombre. | Ya hay un curso o departamento con ese nombre | No |
 | `RESPONSABLE_INVALIDO` | El responsable elegido no es válido: debe ser un profesor activo de la misma institución. | El responsable no es un profesor activo de la misma institución | No |
+| `HORARIO_CURSO_OCUPADO` | Ese curso ya tiene otra clase en ese horario. | Un bloque del horario se cruza con otro del mismo curso | No |
+| `HORARIO_RESPONSABLE_OCUPADO` | Esa persona ya tiene otra clase en ese horario. | El profesor o jefe de área ya tiene otro bloque a esa hora (aunque sea en otro curso) | No |
+| `PERIODO_SUPERPUESTO` | Ese período se superpone con otro período académico. | Las fechas del semestre que se guarda se cruzan con las de otro semestre de la institución | No |
 | `ADMIN_UNICO_NO_DESACTIVABLE` | No puedes desactivar al único administrador de la institución. | Intento de desactivar al único administrador | No |
 | `AUTODESACTIVACION` | No puedes desactivar tu propia cuenta. | El administrador intentó desactivar su propia cuenta | No |
 | `USUARIO_NO_ENCONTRADO` | El usuario indicado no existe. | El usuario indicado no existe | No |

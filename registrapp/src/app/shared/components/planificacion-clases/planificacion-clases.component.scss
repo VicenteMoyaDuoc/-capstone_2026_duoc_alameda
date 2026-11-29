@@ -1,0 +1,434 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.planificacion {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cargando,
+.vacio {
+  margin: 0;
+  color: var(--rp-text-muted);
+  font-size: 14px;
+}
+
+.aviso {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--rp-accent-strong);
+  border-radius: 2px;
+  background: var(--rp-accent-soft);
+  font-size: 14px;
+  line-height: 1.45;
+
+  a {
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// ───────────── Guía de uso ─────────────
+
+.ayuda-uso {
+  border: 1px dashed var(--rp-accent-strong);
+  border-radius: 2px;
+  background: var(--rp-accent-soft);
+}
+
+.ayuda-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  span {
+    flex: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: -2px;
+  }
+}
+
+.ayuda-pasos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px 14px 34px;
+  font-size: 13.5px;
+  line-height: 1.5;
+
+  em {
+    font-style: normal;
+    font-weight: 600;
+  }
+}
+
+// ───────────── Controles y resumen ─────────────
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+  flex: 1 1 240px;
+  max-width: 420px;
+
+  label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--rp-text-muted);
+  }
+
+  ::ng-deep .p-select {
+    width: 100%;
+  }
+}
+
+.resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+}
+
+.resumen-texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+
+  strong {
+    font-size: 14.5px;
+  }
+
+  span {
+    font-size: 12.5px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.barra {
+  height: 8px;
+  border-radius: 1px;
+  background: var(--rp-sunken-2);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--rp-accent-strong);
+    transition: width 0.2s;
+  }
+}
+
+.resumen-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--rp-accent-strong);
+  }
+}
+
+.ayuda {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--rp-text-muted);
+}
+
+// ───────────── Lista de clases ─────────────
+
+.filas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+}
+
+.semana-cab {
+  padding: 7px 16px;
+  background: var(--rp-sunken-2);
+  border-top: 1px solid var(--rp-border);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: start;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rp-border);
+
+  .semana-cab + & {
+    border-top: 0;
+  }
+
+  &.hoy {
+    box-shadow: inset 3px 0 0 var(--rp-accent-strong);
+  }
+
+  &.por-guardar {
+    background: var(--rp-accent-soft);
+  }
+
+  &.no-lectivo {
+    background: var(--rp-sunken-2);
+
+    .cuando {
+      opacity: 0.75;
+    }
+  }
+}
+
+.cuando {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding-top: 7px;
+  font-size: 13px;
+
+  .fecha {
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      text-transform: capitalize;
+    }
+  }
+
+  .horas {
+    width: 100%;
+    font-size: 12px;
+    color: var(--rp-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.marca {
+  padding: 1px 7px;
+  border: 1px dashed var(--rp-accent-strong);
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rp-accent-strong);
+  white-space: nowrap;
+}
+
+.hoy-marca {
+  border-style: solid;
+  background: var(--rp-ink);
+  border-color: var(--rp-ink);
+  color: var(--rp-accent);
+}
+
+.aviso-marca {
+  color: var(--rp-text-muted);
+  border-color: var(--rp-border);
+}
+
+.sin-clases {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-top: 7px;
+  font-size: 13.5px;
+  color: var(--rp-text-muted);
+}
+
+.campos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.linea {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 36px;
+  gap: 8px;
+}
+
+.tipo,
+.tema,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text);
+  font: inherit;
+  font-size: 14px;
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 1px;
+  }
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.tipo[data-tipo='evaluacion'] {
+  border-color: var(--rp-accent-strong);
+  font-weight: 700;
+}
+
+.boton-detalle {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 36px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text-muted);
+  cursor: pointer;
+
+  &:hover,
+  &.activo {
+    color: var(--rp-text);
+    background: var(--rp-sunken-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 1px;
+  }
+}
+
+.estado,
+.error {
+  margin: 0;
+  font-size: 12px;
+}
+
+.estado {
+  color: var(--rp-text-muted);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--rp-danger, #b3261e);
+  font-weight: 600;
+}
+
+// ───────────── Barra para guardar ─────────────
+
+.barra-guardar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: var(--rp-ink);
+  color: var(--rp-accent);
+  border-radius: 2px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+
+  > span {
+    margin-right: auto;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+// ───────────── Angosto (teléfono): las filas se apilan ─────────────
+
+@container (max-width: 640px) {
+  .fila {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .cuando {
+    padding-top: 0;
+
+    .horas {
+      width: auto;
+    }
+  }
+
+  .sin-clases {
+    padding-top: 0;
+  }
+
+  .linea {
+    grid-template-columns: minmax(0, 1fr) 40px;
+
+    .tipo {
+      grid-column: 1 / -1;
+    }
+  }
+}

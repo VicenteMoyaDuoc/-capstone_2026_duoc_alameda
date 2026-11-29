@@ -1,7 +1,7 @@
 .hola {
   margin: 8px 0 0;
   font-size: 14px;
-  color: #a4a6b3;
+  color: var(--rp-ink-muted);
 }
 
 h1 {
@@ -16,7 +16,7 @@ h1 {
   margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.45;
-  color: #a4a6b3;
+  color: var(--rp-ink-muted);
 }
 
 .formulario {
@@ -216,7 +216,7 @@ h1 {
 
 .skel {
   height: 90px;
-  background: linear-gradient(90deg, #eceee6 25%, #f7f8f3 50%, #eceee6 75%);
+  background: linear-gradient(90deg, var(--rp-sunken) 25%, var(--rp-sunken-2) 50%, var(--rp-sunken) 75%);
   background-size: 200% 100%;
   animation: brillo 1.4s ease-in-out infinite;
 }

@@ -1,0 +1,524 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+// ───────────── Barra de semana ─────────────
+
+.barra-semana {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  .semana-texto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.25;
+
+    strong {
+      font-size: 14px;
+    }
+
+    span {
+      font-size: 12.5px;
+      color: var(--rp-text-muted);
+    }
+
+    .volver-hoy {
+      margin-top: 2px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: 12px;
+      color: var(--rp-accent-strong);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  }
+}
+
+// Día sin clases (feriado, receso, suspensión): se tiñe y se rotula
+$rayas-no-lectivo: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--rp-text-muted) 14%, transparent) 7px 8px);
+
+.marca-feriado {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--rp-text-muted);
+
+  .pi {
+    font-size: 9px;
+  }
+
+  .texto-feriado {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.etiqueta-feriado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: var(--rp-sunken-2);
+  color: var(--rp-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+
+  .pi {
+    font-size: 9px;
+  }
+}
+
+.paso {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--rp-sunken-2);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 2px;
+  }
+}
+
+.aviso-reposiciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--rp-accent-strong);
+  border-radius: 2px;
+  background: var(--rp-accent-soft);
+  font-size: 12.5px;
+}
+
+// ───────────── Grilla (pantallas anchas) ─────────────
+
+.grilla {
+  display: none;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.grilla-cab,
+.grilla-cuerpo {
+  display: grid;
+  grid-template-columns: 52px repeat(var(--n-dias, 5), minmax(0, 1fr));
+}
+
+.grilla-cab {
+  border-bottom: 1px solid var(--rp-border);
+  background: var(--rp-sunken-2);
+}
+
+.cab-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-left: 1px solid var(--rp-border);
+  font-size: 12px;
+  color: var(--rp-text-muted);
+
+  strong {
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 2px;
+    font-size: 15px;
+    color: var(--rp-text);
+  }
+
+  &.hoy {
+    color: var(--rp-text);
+    font-weight: 700;
+
+    strong {
+      background: var(--rp-ink);
+      color: var(--rp-accent);
+    }
+  }
+}
+
+.grilla-cuerpo {
+  position: relative;
+}
+
+.eje-horas {
+  display: flex;
+  flex-direction: column;
+
+  span {
+    padding: 4px 8px 0 0;
+    text-align: right;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--rp-text-muted);
+  }
+}
+
+.columna {
+  position: relative;
+  border-left: 1px solid var(--rp-border);
+  // línea horizontal cada hora
+  background-image: linear-gradient(to bottom, var(--rp-border) 1px, transparent 1px);
+  background-size: 100% var(--px-hora, 60px);
+
+  &.hoy {
+    background-color: var(--rp-sunken-2);
+  }
+
+  &.no-lectivo {
+    background-image: linear-gradient(to bottom, var(--rp-border) 1px, transparent 1px), $rayas-no-lectivo;
+    background-size: 100% var(--px-hora, 60px), auto;
+  }
+}
+
+.bloque {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--rp-text);
+  background: var(--rp-accent-soft);
+  border: 1px solid var(--rp-accent-strong);
+  border-left-width: 4px;
+  border-radius: 2px;
+  cursor: pointer;
+  z-index: 2;
+
+  strong {
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .hora-bloque {
+    font-variant-numeric: tabular-nums;
+    color: var(--rp-text-muted);
+  }
+
+  .detalle {
+    color: var(--rp-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.97);
+    z-index: 2;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-ink);
+    outline-offset: 1px;
+    z-index: 3;
+  }
+
+  &.solo-lectura {
+    cursor: default;
+  }
+
+  // un botón deshabilitado no debe verse apagado: aquí es una tarjeta de solo lectura
+  &:disabled {
+    opacity: 1;
+    color: var(--rp-text);
+  }
+
+  &.reposicion {
+    border-style: dashed;
+    border-left-style: solid;
+    background: var(--rp-surface);
+  }
+
+  &.actual {
+    background: var(--rp-accent);
+    border-color: var(--rp-ink);
+    color: var(--rp-accent-ink);
+
+    .hora-bloque,
+    .detalle {
+      color: var(--rp-accent-ink);
+      opacity: 0.8;
+    }
+  }
+}
+
+.marca-repo {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--rp-accent-strong);
+}
+
+.bloque.actual .marca-repo {
+  color: var(--rp-accent-ink);
+}
+
+.agregar-columna {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px dashed var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+
+  .columna:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover {
+    border-color: var(--rp-accent-strong);
+    color: var(--rp-accent-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 1px;
+  }
+}
+
+.linea-ahora {
+  position: absolute;
+  left: 52px;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--rp-accent-strong);
+  pointer-events: none;
+  // por debajo de los bloques: se ve en los huecos y no tapa el texto
+  z-index: 1;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--rp-accent-strong);
+  }
+}
+
+// ───────────── Agenda (pantallas angostas) ─────────────
+
+.agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dia-agenda {
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+
+  &.hoy {
+    border-color: var(--rp-ink);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--rp-border);
+
+    h3 {
+      margin: 0;
+      font-size: 14px;
+
+      small {
+        margin-left: 4px;
+        font-weight: 500;
+        color: var(--rp-text-muted);
+      }
+    }
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-top: 1px solid var(--rp-border);
+  }
+
+  .libre {
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.etiqueta-hoy,
+.etiqueta-ahora {
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: var(--rp-ink);
+  color: var(--rp-accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.agregar-agenda {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 2px;
+  }
+}
+
+.fila-bloque {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--rp-text);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 1;
+    color: var(--rp-text);
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: -2px;
+  }
+
+  .horas-fila {
+    display: flex;
+    flex-direction: column;
+    min-width: 44px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+
+    b {
+      font-weight: 700;
+    }
+
+    i {
+      font-style: normal;
+      color: var(--rp-text-muted);
+    }
+  }
+
+  .cuerpo-fila {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+
+    strong {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    .detalle {
+      font-size: 12.5px;
+      color: var(--rp-text-muted);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &.actual {
+    background: var(--rp-accent);
+    color: var(--rp-accent-ink);
+
+    .horas-fila i,
+    .cuerpo-fila .detalle {
+      color: var(--rp-accent-ink);
+      opacity: 0.8;
+    }
+  }
+
+  &.reposicion:not(.actual) {
+    box-shadow: inset 3px 0 0 var(--rp-accent-strong);
+  }
+}
+
+// ───────────── Grilla o agenda según el ancho disponible ─────────────
+
+@container (min-width: 680px) {
+  .grilla {
+    display: block;
+  }
+
+  .agenda {
+    display: none;
+  }
+}

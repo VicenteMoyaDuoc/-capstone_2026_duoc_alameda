@@ -1,0 +1,221 @@
+<div class="planificacion">
+  @if (cargando()) {
+    <p class="cargando">Cargando planificación…</p>
+  } @else {
+    @if (errorCarga()) {
+      <p-message severity="error" [text]="errorCarga()!" />
+    }
+
+    @if (opciones().length === 0) {
+      <p-message
+        severity="info"
+        [text]="
+          esAdministrador()
+            ? 'Todavía no hay ' + terminologia.sesiones().toLowerCase() + ' en el horario. Arma el horario y luego planifica cada ' + nombreClase + ' aquí.'
+            : 'Todavía no tienes ' + terminologia.sesiones().toLowerCase() + ' en tu horario, así que no hay nada que planificar.'
+        "
+      />
+    } @else if (!periodo()) {
+      <p class="aviso">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span>
+          Falta definir el semestre: sin él no se sabe cuántas semanas dura ni qué días tienen {{ terminologia.sesion().toLowerCase() }}.
+          @if (esAdministrador()) {
+            Créalo en <a routerLink="/admin/calendario">Calendario académico</a>.
+          } @else {
+            Pídele al administrador que lo cree en el calendario académico.
+          }
+        </span>
+      </p>
+    } @else {
+      <div class="controles">
+        <app-selector-clase
+          [opciones]="opciones()"
+          [seleccion]="claveElegida()"
+          (seleccionChange)="elegirClase($event)"
+          [etiquetaGrupo]="terminologia.esEducativa() ? 'Curso' : terminologia.grupo()"
+          idBase="plan-clase"
+        />
+
+        @if (periodos().length > 1) {
+          <div class="campo">
+            <label for="plan-periodo">Semestre</label>
+            <p-select
+              inputId="plan-periodo"
+              [options]="opcionesPeriodo()"
+              optionLabel="nombre"
+              optionValue="id"
+              [ngModel]="periodoElegido()"
+              (ngModelChange)="elegirPeriodo($event)"
+              appendTo="body"
+            />
+          </div>
+        }
+      </div>
+
+      <section class="ayuda-uso" [class.cerrada]="!ayudaAbierta()">
+        <button type="button" class="ayuda-titulo" [attr.aria-expanded]="ayudaAbierta()" aria-controls="ayuda-pasos" (click)="alternarAyuda()">
+          <i class="pi pi-question-circle" aria-hidden="true"></i>
+          <span>¿Cómo funciona la planificación?</span>
+          <i class="pi" [class.pi-chevron-up]="ayudaAbierta()" [class.pi-chevron-down]="!ayudaAbierta()" aria-hidden="true"></i>
+        </button>
+        @if (ayudaAbierta()) {
+          <ol id="ayuda-pasos" class="ayuda-pasos">
+            <li>
+              <strong>Elige qué planificar:</strong>
+              {{ terminologia.esEducativa() ? 'el curso y, si hay más de una, la asignatura.' : 'el departamento.' }}
+            </li>
+            <li>
+              <strong>Escribe qué se hará en cada {{ nombreClase }}.</strong> Cada fila es un día de {{ nombreClase }} del semestre. Anota el tema y marca si es
+              {{ nombreClase }}, evaluación o actividad. El botón <i class="pi pi-align-left" aria-hidden="true"></i> agrega más detalle.
+            </li>
+            <li>
+              <strong>Guarda.</strong> Los {{ terminologia.esEducativa() ? 'alumnos' : 'empleados' }} ven lo guardado en su calendario. Los feriados salen marcados y no cuentan.
+            </li>
+          </ol>
+        }
+      </section>
+
+      <section class="resumen" aria-label="Avance de la planificación">
+        <div class="resumen-texto">
+          <strong>{{ avance().planificadas }} de {{ avance().total }} {{ avance().total === 1 ? nombreClase : terminologia.sesiones().toLowerCase() }} planificadas</strong>
+          <span>{{ periodo()!.nombre }} · {{ periodo()!.semanas }} semanas</span>
+        </div>
+        <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="porcentajeAvance()" aria-label="Porcentaje planificado">
+          <span [style.width.%]="porcentajeAvance()"></span>
+        </div>
+
+        <div class="resumen-acciones">
+          <label class="filtro">
+            <input type="checkbox" [ngModel]="desdeEstaSemana()" (ngModelChange)="desdeEstaSemana.set($event)" />
+            Desde esta semana
+          </label>
+          <label class="filtro">
+            <input type="checkbox" [ngModel]="soloSinPlanificar()" (ngModelChange)="soloSinPlanificar.set($event)" />
+            Solo sin planificar
+          </label>
+          @if (hermanas().length > 0) {
+            <button pButton type="button" icon="pi pi-copy" severity="secondary" [outlined]="true" size="small" (click)="copiarAHermanas()">
+              Copiar a mis otras secciones de {{ opcion()!.nombre }}
+            </button>
+          }
+        </div>
+        @if (hermanas().length > 0) {
+          <p class="ayuda">También dictas {{ opcion()!.nombre }} en: {{ textoHermanas() }}.</p>
+        }
+      </section>
+
+      @if (vistas().length === 0) {
+        <p class="vacio">
+          @if (filas().length === 0) {
+            Esta {{ nombreClase }} no tiene días en el semestre elegido.
+          } @else if (soloSinPlanificar()) {
+            No queda nada sin planificar con estos filtros. 
+          } @else {
+            No quedan {{ terminologia.sesiones().toLowerCase() }} desde esta semana. Desactiva «Desde esta semana» para ver todo el semestre.
+          }
+        </p>
+      }
+
+      <ul class="filas">
+        @for (v of vistas(); track v.key) {
+          @if (v.cabecera) {
+            <li class="semana-cab" aria-hidden="true">{{ v.cabecera }}</li>
+          }
+          <li class="fila" [class.no-lectivo]="!!v.fila.noLectivo" [class.hoy]="v.esHoy" [class.por-guardar]="v.porGuardar" [class.con-error]="!!v.error">
+            <div class="cuando">
+              <span class="fecha"><strong>{{ diaCorto(v.fila.dia) }}</strong> {{ fechaCorta(v.fila.fecha) }}</span>
+              @if (v.fila.horas.length > 0) {
+                <span class="horas">{{ v.fila.horas.join(' · ') }}</span>
+              }
+              @if (v.esHoy) {
+                <span class="marca hoy-marca">Hoy</span>
+              }
+              @if (v.fila.reposicion) {
+                <span class="marca">Reposición</span>
+              }
+              @if (v.fila.sinHorario) {
+                <span class="marca aviso-marca" title="Ese día ya no hay clase en el horario">Sin clase en el horario</span>
+              }
+            </div>
+
+            @if (v.fila.noLectivo; as dia) {
+              <p class="sin-clases">
+                <i class="pi pi-flag" aria-hidden="true"></i>
+                <span><strong>{{ v.rotuloNoLectivo }}:</strong> {{ dia.nombre }} — sin {{ terminologia.sesiones().toLowerCase() }}</span>
+              </p>
+            } @else {
+              <div class="campos">
+                <div class="linea">
+                  <label class="solo-lectores" [for]="'tipo-' + v.fila.fecha">Tipo de {{ nombreClase }} del {{ fechaCorta(v.fila.fecha) }}</label>
+                  <select
+                    class="tipo"
+                    [id]="'tipo-' + v.fila.fecha"
+                    [value]="v.valores.tipo"
+                    [attr.data-tipo]="v.valores.tipo"
+                    (change)="cambiar(v, 'tipo', $any($event.target).value)"
+                  >
+                    @for (t of tipos; track t.valor) {
+                      <option [value]="t.valor">{{ t.etiqueta }}</option>
+                    }
+                  </select>
+
+                  <label class="solo-lectores" [for]="'tema-' + v.fila.fecha">Tema del {{ fechaCorta(v.fila.fecha) }}</label>
+                  <input
+                    class="tema"
+                    [id]="'tema-' + v.fila.fecha"
+                    type="text"
+                    [value]="v.valores.tema"
+                    [maxLength]="temaMax"
+                    placeholder="¿Qué se va a hacer?"
+                    (input)="cambiar(v, 'tema', $any($event.target).value)"
+                  />
+
+                  <button
+                    type="button"
+                    class="boton-detalle"
+                    [class.activo]="v.abierto"
+                    [attr.aria-expanded]="v.abierto"
+                    [attr.aria-controls]="'detalle-' + v.fila.fecha"
+                    [attr.aria-label]="(v.abierto ? 'Ocultar' : 'Mostrar') + ' el detalle del ' + fechaCorta(v.fila.fecha)"
+                    (click)="alternarDetalle(v)"
+                  >
+                    <i class="pi pi-align-left" aria-hidden="true"></i>
+                  </button>
+                </div>
+
+                @if (v.abierto) {
+                  <div class="linea-detalle">
+                    <label class="solo-lectores" [for]="'detalle-' + v.fila.fecha">Detalle del {{ fechaCorta(v.fila.fecha) }}</label>
+                    <textarea
+                      [id]="'detalle-' + v.fila.fecha"
+                      rows="3"
+                      [value]="v.valores.detalle"
+                      [maxLength]="detalleMax"
+                      placeholder="Actividades, materiales, contenidos de la evaluación…"
+                      (input)="cambiar(v, 'detalle', $any($event.target).value)"
+                    ></textarea>
+                  </div>
+                }
+
+                @if (v.error) {
+                  <p class="error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ v.error }}</p>
+                } @else if (v.porGuardar) {
+                  <p class="estado">Sin guardar</p>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (pendientes() > 0) {
+        <div class="barra-guardar" role="region" aria-label="Cambios sin guardar">
+          <span>{{ pendientes() === 1 ? '1 cambio sin guardar' : pendientes() + ' cambios sin guardar' }}</span>
+          <button pButton type="button" severity="secondary" [text]="true" (click)="confirmarDescartar()" [disabled]="guardando()">Descartar</button>
+          <button pButton type="button" icon="pi pi-check" (click)="guardar()" [loading]="guardando()" [disabled]="guardando()">Guardar cambios</button>
+        </div>
+      }
+    }
+  }
+</div>

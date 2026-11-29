@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SelectModule } from 'primeng/select';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
@@ -16,21 +17,19 @@ import {
   type SesionAsistencia,
   type RespuestaSesionActiva
 } from '../../../core/services/asistencia.service';
+import { SelectorClaseComponent } from '../../../shared/components/selector-clase/selector-clase.component';
+import { HorarioService, aOpcionesSelector, type OpcionClase } from '../../../core/services/horario.service';
+import type { BloqueDetallado } from '../../../core/models/models';
 import { pestanasResponsable } from '../pestanas';
+import { ahoraDelHorario, estadoDelHorario, formatoHora, momentoEnSantiago, textoCuando } from '../../../core/utils/horario';
 import { ahoraServidor, calcularDesfaseServidor, formatearDuracion } from '../../../core/utils/reloj-servidor';
 
 /**
- * Fase 4 (ampliación) — una opción del selector: o bien un curso completo del
- * que el responsable es directamente responsable_id (corporativa, o un curso
- * educativo sin asignaturas cargadas aún), o bien una asignatura puntual
- * dentro de un curso (educativa). `asignaturaId` es null en el primer caso.
+ * Fase 4 (ampliación) — una opción del selector: o bien un curso completo del que el responsable es
+ * directamente responsable_id (corporativa, o un curso educativo sin asignaturas cargadas aún), o bien una
+ * asignatura puntual dentro de un curso (educativa). `asignaturaId` es null en el primer caso.
  */
-interface OpcionSesion {
-  id: string;
-  etiqueta: string;
-  grupoId: string;
-  asignaturaId: string | null;
-}
+type OpcionSesion = OpcionClase;
 
 interface HistorialSesion {
   id: string;
@@ -50,7 +49,7 @@ const SESIONES_HISTORIAL = 5;
 @Component({
   selector: 'app-panel',
   standalone: true,
-  imports: [FormsModule, SelectModule, ButtonModule, MessageModule, QRCodeModule, MarcoMovilComponent, ListaAsistenciaComponent],
+  imports: [FormsModule, RouterLink, ButtonModule, MessageModule, QRCodeModule, MarcoMovilComponent, ListaAsistenciaComponent, SelectorClaseComponent],
   templateUrl: './panel.component.html',
   styleUrl: './panel.component.scss'
 })
@@ -61,6 +60,8 @@ export class PanelComponent {
   private readonly confirmacion = inject(ConfirmationService);
   private readonly toast = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly horarios = inject(HorarioService);
+  private readonly ruta = inject(ActivatedRoute);
   readonly terminologia = inject(TerminologiaService);
 
   readonly qrContenedor = viewChild<ElementRef<HTMLElement>>('qrContenedor');
@@ -68,6 +69,7 @@ export class PanelComponent {
   readonly cargando = signal(true);
   readonly opciones = signal<OpcionSesion[]>([]);
   readonly opcionSeleccionadaId = signal<string | null>(null);
+  readonly opcionesSelector = computed(() => aOpcionesSelector(this.opciones()));
   readonly opcionActual = computed(() => this.opciones().find((o) => o.id === this.opcionSeleccionadaId()) ?? null);
 
   readonly cargandoEstado = signal(false);
@@ -81,6 +83,22 @@ export class PanelComponent {
   readonly segundosRestantesSesion = signal(0);
 
   readonly historial = signal<HistorialSesion[]>([]);
+
+  // Horario: sugiere la clase que toca ahora, pero el profesor puede elegir cualquiera (p. ej. una reposición).
+  readonly bloques = signal<BloqueDetallado[]>([]);
+  private readonly momento = signal(momentoEnSantiago(ahoraDelHorario()));
+  readonly estadoHorario = computed(() => estadoDelHorario(this.bloques(), this.momento()));
+  /** La opción del selector que corresponde a la clase de ahora según el horario. */
+  readonly sugerida = computed(() => {
+    const actual = this.estadoHorario().actual;
+    return actual ? (this.opciones().find((o) => o.grupoId === actual.grupo_id && o.asignaturaId === actual.asignatura_id) ?? null) : null;
+  });
+  /** true si hay horario y lo elegido no es la clase de ahora (reposición, clase adelantada, etc.). */
+  readonly fueraDeHorario = computed(() => {
+    const elegida = this.opcionActual();
+    if (!elegida || this.bloques().length === 0) return false;
+    return this.sugerida()?.id !== elegida.id;
+  });
 
   readonly estadoSesion = computed<EstadoSesion>(() => {
     if (!this.sesion()) return 'sin_sesion';
@@ -99,7 +117,11 @@ export class PanelComponent {
   constructor() {
     this.cargarOpciones();
     this.intervalId = setInterval(() => this.tick(), 1000);
-    this.destroyRef.onDestroy(() => clearInterval(this.intervalId));
+    const relojHorario = setInterval(() => this.momento.set(momentoEnSantiago(ahoraDelHorario())), 30_000);
+    this.destroyRef.onDestroy(() => {
+      clearInterval(this.intervalId);
+      clearInterval(relojHorario);
+    });
   }
 
   readonly pestanas = computed(() => pestanasResponsable());
@@ -111,6 +133,26 @@ export class PanelComponent {
   get qrUrl(): string {
     const token = this.token();
     return token ? `${location.origin}/asistir#t=${token}` : '';
+  }
+
+  tituloBloque(bloque: BloqueDetallado): string {
+    return bloque.asignatura ? `${bloque.asignatura} · ${bloque.grupo}` : bloque.grupo;
+  }
+
+  rangoBloque(bloque: BloqueDetallado): string {
+    return `${formatoHora(bloque.hora_inicio)} – ${formatoHora(bloque.hora_fin)}${bloque.sala ? ' · Sala ' + bloque.sala : ''}`;
+  }
+
+  /** "Hoy 14:00", "Mañana 08:00" o "Jueves 10:00". */
+  cuandoSiguiente(): string {
+    const sig = this.estadoHorario().siguiente;
+    if (!sig) return '';
+    return `${textoCuando(sig.enDias, sig.bloque.dia_semana)} ${formatoHora(sig.bloque.hora_inicio)}`;
+  }
+
+  usarSugerida(): void {
+    const sugerida = this.sugerida();
+    if (sugerida) this.onCambioOpcion(sugerida.id);
   }
 
   onCambioOpcion(opcionId: string): void {
@@ -291,37 +333,21 @@ export class PanelComponent {
       return;
     }
 
-    const [gruposDirectos, asignaturas] = await Promise.all([
-      this.supabase.from('grupos').select('id, nombre').eq('responsable_id', usuario.id).eq('activo', true).order('nombre'),
-      this.supabase
-        .from('asignaturas')
-        .select('id, nombre, grupo_id, grupo:grupos(nombre)')
-        .eq('responsable_id', usuario.id)
-        .eq('activo', true)
-        .order('nombre')
-    ]);
-
-    const opciones: OpcionSesion[] = [];
-
-    for (const grupo of gruposDirectos.data ?? []) {
-      opciones.push({ id: grupo['id'] as string, etiqueta: grupo['nombre'] as string, grupoId: grupo['id'] as string, asignaturaId: null });
-    }
-
-    for (const asignatura of asignaturas.data ?? []) {
-      const nombreGrupo = (asignatura['grupo'] as unknown as { nombre: string } | null)?.nombre ?? '';
-      opciones.push({
-        id: `${asignatura['grupo_id']}:${asignatura['id']}`,
-        etiqueta: `${nombreGrupo} — ${asignatura['nombre']}`,
-        grupoId: asignatura['grupo_id'] as string,
-        asignaturaId: asignatura['id'] as string
-      });
-    }
-
-    opciones.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta));
+    const opciones: OpcionSesion[] = await this.horarios.opcionesDeClase(usuario.id);
     this.opciones.set(opciones);
 
-    if (opciones.length === 1) {
-      this.opcionSeleccionadaId.set(opciones[0].id);
+    // El horario es una ayuda: si falla (p. ej. aún no existe la tabla) se sigue sin sugerencia.
+    try {
+      this.bloques.set(await this.horarios.cargar());
+    } catch {
+      this.bloques.set([]);
+    }
+
+    // Qué clase se abre primero: la que pidió el horario (?clase=…), la única que hay, o la que toca ahora.
+    const pedida = this.ruta.snapshot.queryParamMap.get('clase');
+    const inicial = opciones.find((o) => o.id === pedida) ?? (opciones.length === 1 ? opciones[0] : this.sugerida());
+    if (inicial) {
+      this.opcionSeleccionadaId.set(inicial.id);
       await this.cargarEstadoSesion();
     }
 

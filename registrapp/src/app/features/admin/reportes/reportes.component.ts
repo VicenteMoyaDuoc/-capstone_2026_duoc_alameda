@@ -29,6 +29,7 @@ import {
   type MatrizPersonaAsignatura
 } from '../../../core/utils/metricas-asistencia';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
+import { AlumnosBajoMinimoComponent } from './alumnos-bajo-minimo.component';
 
 export interface VistaReporte {
   id: string;
@@ -98,7 +99,8 @@ function hoyEnSantiago(): Date {
     TabsModule,
     ButtonModule,
     MessageModule,
-    ProgressBarModule
+    ProgressBarModule,
+    AlumnosBajoMinimoComponent
   ],
   templateUrl: './reportes.component.html',
   styleUrl: './reportes.component.scss'
@@ -224,12 +226,14 @@ export class ReportesComponent {
           { id: 'resumen', nombre: 'Resumen' },
           { id: 'asignatura', nombre: 'Por asignatura' },
           { id: 'persona', nombre: persona },
+          { id: 'minimo', nombre: 'Mínimo de asistencia' },
           { id: 'detalle', nombre: 'Detalle' }
         ]
       : [
           { id: 'resumen', nombre: 'Resumen' },
           { id: 'grupo', nombre: `Por ${this.terminologia.grupo().toLowerCase()}` },
           { id: 'persona', nombre: persona },
+          { id: 'minimo', nombre: 'Meta de asistencia' },
           { id: 'detalle', nombre: 'Detalle' }
         ];
   });

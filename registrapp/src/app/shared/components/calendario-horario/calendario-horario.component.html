@@ -1,0 +1,227 @@
+<div class="barra-vista">
+  @if (resumenPeriodo(); as periodo) {
+    <p class="periodo">
+      <i class="pi pi-calendar" aria-hidden="true"></i>
+      <span>
+        <strong>{{ periodo.nombre }}</strong> · {{ periodo.rango }}
+        @if (periodo.semana) {
+          · {{ periodo.semana }}
+        }
+      </span>
+    </p>
+  } @else {
+    <span></span>
+  }
+
+  <div class="vistas" role="radiogroup" aria-label="Ver el horario como">
+    <button type="button" role="radio" [attr.aria-checked]="vista() === 'mes'" [class.activa]="vista() === 'mes'" (click)="cambiarVista('mes')">Mes</button>
+    <button type="button" role="radio" [attr.aria-checked]="vista() === 'semana'" [class.activa]="vista() === 'semana'" (click)="cambiarVista('semana')">
+      Semana
+    </button>
+  </div>
+</div>
+
+@if (vista() === 'semana') {
+  <app-horario-semanal
+    [bloques]="bloques()"
+    [diasNoLectivos]="diasNoLectivos()"
+    [fechaInicial]="fechaSemana()"
+    [mostrarCurso]="mostrarCurso()"
+    [mostrarResponsable]="mostrarResponsable()"
+    [editable]="editable()"
+    [nombreSinAsignatura]="nombreSinAsignatura()"
+    (agregar)="alAgregar($event)"
+    (elegir)="alElegir($event)"
+  />
+} @else {
+  <div class="contenido">
+    <section class="cuadro" aria-label="Calendario del mes">
+      <div class="barra-mes">
+        <button type="button" class="paso" (click)="cambiarMes(-1)" aria-label="Mes anterior">
+          <i class="pi pi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <h2 class="titulo-mes" aria-live="polite">{{ tituloMes() }}</h2>
+        <button type="button" class="paso" (click)="cambiarMes(1)" aria-label="Mes siguiente">
+          <i class="pi pi-chevron-right" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="hoy" (click)="irAHoy()" [disabled]="esMesActual() && detalleDia().esHoy">Hoy</button>
+      </div>
+
+      <div class="mes">
+        <div class="fila-cab" aria-hidden="true">
+          <span class="num-semana"></span>
+          @for (d of diasDeLaSemana; track d.numero) {
+            <span class="cab" [class.finde]="d.numero > 5">
+              <span class="corto">{{ d.corto }}</span>
+              <span class="largo">{{ d.largo }}</span>
+            </span>
+          }
+        </div>
+
+        @for (fila of filas(); track fila.lunes) {
+          <div class="fila-semana">
+            <span class="num-semana" [attr.aria-label]="fila.numero ? 'Semana ' + fila.numero + ' del semestre' : null">
+              {{ fila.numero ? 'S' + fila.numero : '' }}
+            </span>
+            @for (c of fila.dias; track c.fecha) {
+              <button
+                type="button"
+                class="dia"
+                [class.fuera]="!c.delMes"
+                [class.hoy]="c.esHoy"
+                [class.finde]="c.esFinDeSemana"
+                [class.no-lectivo]="!!c.noLectivo"
+                [class.elegido]="c.fecha === seleccionado()"
+                [attr.data-hito]="c.hito"
+                [attr.aria-pressed]="c.fecha === seleccionado()"
+                [attr.aria-label]="etiquetaCelda(c)"
+                (click)="elegirDia(c)"
+              >
+                <span class="numero">{{ c.diaDelMes }}</span>
+
+                @if (c.noLectivo) {
+                  <span class="feriado"><i class="pi pi-flag-fill" aria-hidden="true"></i><span class="txt">{{ c.noLectivo.nombre }}</span></span>
+                } @else if (c.hito) {
+                  <span class="rotulo-hito"><span class="txt">{{ c.hito === 'inicio' ? 'Inicio del semestre' : 'Fin del semestre' }}</span></span>
+                }
+
+                <span class="chips">
+                  @for (clase of c.clases.slice(0, maxChips); track clase.bloque.id) {
+                    <span class="chip" [attr.data-tono]="clase.tono" [class.repo]="clase.esReposicion" [class.ahora]="clase.esAhora">
+                      <b>{{ hora(clase.bloque.hora_inicio) }}</b>
+                      <span class="nombre">{{ clase.titulo }}</span>
+                      @if (clase.plan?.tipo === 'evaluacion') {
+                        <i class="pi pi-pencil marca-eval" aria-hidden="true"></i>
+                      }
+                    </span>
+                  }
+                  @if (c.clases.length > maxChips) {
+                    <span class="mas">+{{ c.clases.length - maxChips }} más</span>
+                  }
+                </span>
+
+                @if (c.clases.length > 0) {
+                  <span class="puntos" aria-hidden="true">
+                    @for (clase of c.clases.slice(0, 4); track clase.bloque.id) {
+                      <span class="punto" [attr.data-tono]="clase.tono" [class.repo]="clase.esReposicion"></span>
+                    }
+                    @if (c.hayEvaluacion) {
+                      <i class="pi pi-pencil marca-eval"></i>
+                    }
+                  </span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <ul class="leyenda" aria-label="Qué significa cada marca">
+        <li><span class="muestra hoy"></span> Hoy</li>
+        <li><span class="muestra no-lectivo"></span> Sin clases (feriado o receso)</li>
+        <li><span class="muestra repo"></span> Reposición</li>
+        <li><i class="pi pi-pencil" aria-hidden="true"></i> Evaluación planificada</li>
+        @if (periodo()) {
+          <li><b class="s">S12</b> Semana del semestre</li>
+        }
+      </ul>
+    </section>
+
+    @let dia = detalleDia();
+    <aside class="detalle-dia m-tarjeta" aria-label="Detalle del día">
+      <header>
+        <div>
+          <h3>{{ dia.titulo }}</h3>
+          <p class="sub">
+            @if (dia.esHoy) {
+              <span class="etiqueta-hoy">Hoy</span>
+            }
+            @if (dia.semana) {
+              <span>{{ dia.semana }}</span>
+            }
+          </p>
+        </div>
+        <button type="button" class="ver-semana" (click)="verSemana()">
+          <i class="pi pi-table" aria-hidden="true"></i> Ver la semana
+        </button>
+      </header>
+
+      @if (dia.noLectivo) {
+        <p class="aviso-no-lectivo">
+          <i class="pi pi-flag-fill" aria-hidden="true"></i>
+          <span><strong>Sin clases:</strong> {{ dia.noLectivo.nombre }} <small>({{ dia.noLectivo.rotulo.toLowerCase() }})</small></span>
+        </p>
+      } @else if (dia.fueraDelPeriodo && dia.clases.length === 0) {
+        <p class="aviso-no-lectivo">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>Este día queda fuera del semestre: no hay clases.</span>
+        </p>
+      }
+
+      @if (dia.clases.length === 0) {
+        @if (!dia.noLectivo && !dia.fueraDelPeriodo) {
+          <p class="libre">No hay clases este día.</p>
+        }
+      } @else {
+        <ul class="clases">
+          @for (clase of dia.clases; track clase.bloque.id) {
+            <li>
+              <button
+                type="button"
+                class="clase"
+                [attr.data-tono]="clase.tono"
+                [class.ahora]="clase.esAhora"
+                [class.repo]="clase.esReposicion"
+                [disabled]="!editable()"
+                [attr.aria-label]="etiquetaClase(clase)"
+                (click)="alElegir(clase.bloque)"
+              >
+                <span class="horas">
+                  <b>{{ hora(clase.bloque.hora_inicio) }}</b>
+                  <i>{{ hora(clase.bloque.hora_fin) }}</i>
+                </span>
+                <span class="cuerpo">
+                  <strong>{{ clase.titulo }}</strong>
+                  @if (clase.detalle) {
+                    <span class="det">{{ clase.detalle }}</span>
+                  }
+                  @if (clase.esAhora || clase.esReposicion) {
+                    <span class="marcas">
+                      @if (clase.esAhora) {
+                        <span class="marca ahora">Ahora</span>
+                      }
+                      @if (clase.esReposicion) {
+                        <span class="marca repo">Reposición</span>
+                      }
+                    </span>
+                  }
+                  @if (clase.plan; as plan) {
+                    <span class="plan" [attr.data-tipo]="plan.tipo">
+                      <span class="insignia">{{ rotuloPlan(plan.tipo) }}</span>
+                      <span class="tema">{{ plan.tema }}</span>
+                      @if (plan.detalle) {
+                        <span class="texto-plan">{{ plan.detalle }}</span>
+                      }
+                    </span>
+                  }
+                </span>
+                @if (editable()) {
+                  <i class="pi pi-pencil editar" aria-hidden="true"></i>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (editable()) {
+        <div class="edicion">
+          <button type="button" class="agregar" (click)="alAgregar(dia.dia)">
+            <i class="pi pi-plus" aria-hidden="true"></i> Agregar clase este día
+          </button>
+          <p class="nota">Los cambios en una clase semanal se aplican todas las semanas.</p>
+        </div>
+      }
+    </aside>
+  </div>
+}

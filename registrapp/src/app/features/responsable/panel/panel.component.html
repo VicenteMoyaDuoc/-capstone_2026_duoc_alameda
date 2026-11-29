@@ -10,21 +10,45 @@
     } @else if (opciones().length === 0) {
       <p-message severity="warn" [text]="'No tienes ningún ' + terminologia.grupo().toLowerCase() + ' ni asignatura asignada todavía.'" />
     } @else {
-      @if (opciones().length > 1) {
-<section class="m-tarjeta">
-          <div class="selector-cuerpo">
-                  <label class="etiqueta-selector" for="selector-grupo">Elige {{ terminologia.grupo().toLowerCase() }}</label>
-        <p-select
-          inputId="selector-grupo"
-          [options]="opciones()"
-          optionLabel="etiqueta"
-          optionValue="id"
-          [ngModel]="opcionSeleccionadaId()"
-          (ngModelChange)="onCambioOpcion($event)"
-          [placeholder]="'Selecciona ' + terminologia.grupo().toLowerCase()"
-          styleClass="selector-grupo"
-        />
+      @if (bloques().length > 0) {
+        <section class="m-tarjeta aviso-horario" [class.ahora]="!!estadoHorario().actual">
+          <div class="aviso-cuerpo">
+            @if (estadoHorario().actual) {
+              @let actual = estadoHorario().actual!;
+              <p class="etiqueta">Según tu horario, ahora toca</p>
+              <strong>{{ tituloBloque(actual) }}</strong>
+              <span class="rango">{{ rangoBloque(actual) }}</span>
+            } @else if (estadoHorario().siguiente) {
+              @let siguiente = estadoHorario().siguiente!;
+              <p class="etiqueta">Ahora no tienes {{ terminologia.sesion().toLowerCase() }} en tu horario</p>
+              <strong>Próxima: {{ cuandoSiguiente() }} · {{ tituloBloque(siguiente.bloque) }}</strong>
+            } @else {
+              <p class="etiqueta">No tienes {{ terminologia.sesiones().toLowerCase() }} próximas en tu horario</p>
+            }
           </div>
+          <a routerLink="/responsable/horario" class="ver-horario">Ver mi horario</a>
+          @if (sugerida() && opcionActual()?.id !== sugerida()!.id) {
+            <p-button label="Tomar esta" icon="pi pi-arrow-right" size="small" (onClick)="usarSugerida()" />
+          }
+        </section>
+      }
+
+      @if (fueraDeHorario()) {
+        <p class="nota-fuera-horario">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          Esta {{ terminologia.sesion().toLowerCase() }} no es la de tu horario ahora (por ejemplo, una reposición). Puedes tomar asistencia igual.
+        </p>
+      }
+
+      @if (opciones().length > 1) {
+        <section class="m-tarjeta selector-cuerpo">
+          <app-selector-clase
+            [opciones]="opcionesSelector()"
+            [seleccion]="opcionSeleccionadaId()"
+            (seleccionChange)="$event && onCambioOpcion($event)"
+            [etiquetaGrupo]="terminologia.esEducativa() ? 'Curso' : terminologia.grupo()"
+            idBase="panel-clase"
+          />
         </section>
       }
 

@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -8,6 +9,7 @@ import { MessageModule } from 'primeng/message';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
+import { PALETAS, PALETA_POR_DEFECTO, PaletaService, esPaletaValida, type PaletaId } from '../../../core/services/paleta.service';
 import { UbicacionService, UbicacionError, SEDE_ALAMEDA, type ModoGeo } from '../../../core/services/ubicacion.service';
 import { MapaUbicacionComponent, type Punto } from '../../../shared/mapa-ubicacion/mapa-ubicacion.component';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
@@ -33,8 +35,13 @@ export class InstitucionesComponent {
   private readonly auth = inject(AuthService);
   private readonly ubicacion = inject(UbicacionService);
   readonly terminologia = inject(TerminologiaService);
+  private readonly paleta = inject(PaletaService);
 
   readonly modosGeo = MODOS_GEO;
+  readonly paletas = PALETAS;
+  readonly paletaElegida = signal<PaletaId>(PALETA_POR_DEFECTO);
+  /** false si la base de datos aún no tiene la columna de la migración 13 (paletas de color). */
+  readonly paletaDisponible = signal(true);
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly localizando = signal(false);
@@ -55,6 +62,42 @@ export class InstitucionesComponent {
     radio_proximidad_m: [300, [Validators.required, Validators.min(50), Validators.max(5000)]],
     radio_exacto_m: [40, [Validators.required, Validators.min(10), Validators.max(200)]]
   });
+
+  /** Cuenta cada edición del formulario para que `hayCambios` se vuelva a calcular. */
+  private readonly ediciones = signal(0);
+  /** Cómo quedó la institución la última vez que se cargó o se guardó (null mientras no se carga). */
+  private readonly guardado = signal<string | null>(null);
+  private valoresGuardados: ReturnType<InstitucionesComponent['valoresActuales']> | null = null;
+
+  /** true solo cuando lo que hay en pantalla es distinto de lo guardado (volver al valor original lo apaga). */
+  readonly hayCambios = computed(() => {
+    this.ediciones();
+    const base = this.guardado();
+    return base !== null && base !== JSON.stringify(this.valoresActuales());
+  });
+
+  private valoresActuales() {
+    return { ...this.form.getRawValue(), paleta: this.paletaElegida() };
+  }
+
+  /** Toma lo que hay en pantalla como el estado guardado. */
+  private marcarComoGuardado(): void {
+    this.valoresGuardados = this.valoresActuales();
+    this.guardado.set(JSON.stringify(this.valoresGuardados));
+    this.form.markAsPristine();
+  }
+
+  /** Deja todo como estaba la última vez que se guardó. */
+  descartar(): void {
+    const original = this.valoresGuardados;
+    if (!original || this.guardando()) return;
+    const { paleta, ...valores } = original;
+    this.form.reset(valores);
+    this.paletaElegida.set(paleta);
+    this.paleta.restaurar();
+    this.mensaje.set(null);
+    this.mensajeGeo.set(null);
+  }
 
   get modoGeo(): ModoGeo {
     return this.form.controls.geo_modo.value;
@@ -96,6 +139,21 @@ export class InstitucionesComponent {
 
   constructor() {
     this.cargarInstitucion();
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.ediciones.update((n) => n + 1);
+      // un "Institución actualizada." viejo no debe quedar en pantalla mientras se vuelve a editar
+      if (this.mensaje()?.tipo === 'success') this.mensaje.set(null);
+    });
+    // si se sale de la pantalla sin guardar, se descarta la vista previa de la paleta
+    inject(DestroyRef).onDestroy(() => this.paleta.restaurar());
+  }
+
+  /** Muestra la paleta en toda la app como vista previa; se guarda con "Guardar cambios". */
+  elegirPaleta(id: PaletaId): void {
+    this.paletaElegida.set(id);
+    this.paleta.previsualizar(id);
+    this.form.markAsDirty();
+    if (this.mensaje()?.tipo === 'success') this.mensaje.set(null);
   }
 
   private async cargarInstitucion(): Promise<void> {
@@ -111,6 +169,8 @@ export class InstitucionesComponent {
     if (data) {
       this.geoDisponible.set('geo_modo' in data);
       this.tipoInstitucion.set(data['tipo']);
+      this.paletaDisponible.set('paleta' in data);
+      this.paletaElegida.set(esPaletaValida(data['paleta']) ? data['paleta'] : PALETA_POR_DEFECTO);
       this.form.patchValue({
         nombre: data['nombre'],
         tolerancia_min: data['tolerancia_min'],
@@ -125,6 +185,7 @@ export class InstitucionesComponent {
       });
     }
 
+    this.marcarComoGuardado();
     this.cargando.set(false);
   }
 
@@ -150,11 +211,16 @@ export class InstitucionesComponent {
     this.guardando.set(true);
     this.mensaje.set(null);
 
-    const cambios = this.geoDisponible()
+    const base = this.geoDisponible()
       ? { ...generales, geo_modo, sede_lat, sede_lng, radio_proximidad_m, radio_exacto_m }
       : generales;
+    const cambios = this.paletaDisponible() ? { ...base, paleta: this.paletaElegida() } : base;
     const { error } = await this.supabase.from('instituciones').update(cambios).eq('id', institucionId);
 
+    if (!error) {
+      if (this.paletaDisponible()) this.paleta.confirmar(this.paletaElegida());
+      this.marcarComoGuardado();
+    }
     this.mensaje.set(
       error ? { tipo: 'error', texto: glosaDe(error) } : { tipo: 'success', texto: 'Institución actualizada.' }
     );

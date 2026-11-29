@@ -1,0 +1,271 @@
+.carga {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rp-text-muted);
+
+  strong {
+    color: var(--rp-text);
+  }
+}
+
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+}
+
+.paso {
+  display: flex;
+  gap: 12px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 14px;
+  }
+
+  span:not(.num) {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--rp-text-muted);
+  }
+
+  em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--rp-text);
+  }
+}
+
+.num {
+  display: grid;
+  flex: 0 0 24px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--rp-ink);
+  color: var(--rp-accent);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+.columnas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  code {
+    padding: 2px 7px;
+    border: 1px solid var(--rp-border);
+    border-radius: 2px;
+    background: var(--rp-bg);
+    font-size: 12.5px;
+  }
+}
+
+.boton-archivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2.25rem;
+  padding: 0 14px;
+  border: 1px solid var(--rp-ink);
+  border-radius: 2px;
+  background: var(--rp-ink);
+  color: var(--rp-accent);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &.desactivado {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.archivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  word-break: break-all;
+
+  i {
+    color: var(--rp-accent-strong);
+  }
+}
+
+.modos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.modo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  cursor: pointer;
+
+  &.activo {
+    border-color: var(--rp-ink);
+    background: var(--rp-accent-soft);
+  }
+
+  input {
+    margin-top: 3px;
+    accent-color: var(--rp-ink);
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  strong {
+    font-size: 14px;
+  }
+
+  small {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--rp-text-muted);
+  }
+}
+
+.resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 110px;
+    padding: 10px 14px;
+    border: 1px solid var(--rp-border);
+    border-radius: 2px;
+    background: var(--rp-surface);
+  }
+
+  strong {
+    font-size: 22px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-size: 12.5px;
+    color: var(--rp-text-muted);
+  }
+
+  .aviso strong {
+    color: #8a5a00;
+  }
+
+  .problema {
+    border-color: #b23b3b;
+
+    strong {
+      color: #b23b3b;
+    }
+  }
+}
+
+.por-profesor,
+.errores,
+.logros {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 190px;
+  overflow-y: auto;
+  font-size: 13.5px;
+}
+
+.por-profesor li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rp-border);
+
+  .nombre {
+    font-weight: 600;
+  }
+
+  .detalle {
+    color: var(--rp-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.errores li {
+  color: #b23b3b;
+  line-height: 1.4;
+}
+
+.logros {
+  max-height: none;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

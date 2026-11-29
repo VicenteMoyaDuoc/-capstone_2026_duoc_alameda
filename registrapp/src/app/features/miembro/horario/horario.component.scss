@@ -1,0 +1,35 @@
+.hola {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--rp-ink-muted);
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.bajada {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--rp-ink-muted);
+}
+
+.cargando {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--rp-text-muted);
+}
+
+.error {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid #b3261e;
+  border-radius: 2px;
+  background: #fbe3e1;
+  color: #b3261e;
+  font-size: 14px;
+}

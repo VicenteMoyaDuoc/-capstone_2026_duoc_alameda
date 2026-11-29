@@ -1,0 +1,356 @@
+<div class="encabezado">
+  <div>
+    <h1>Calendario académico</h1>
+    <p class="subtitulo">
+      @if (terminologia.esEducativa()) {
+        Define cuánto dura el semestre y qué días no hay clases. Con eso se sabe cuántas clases tiene cada asignatura en total, y los feriados no
+        cuentan como inasistencia. También se fija el porcentaje de asistencia que exige la institución.
+      } @else {
+        Define cuánto dura el período y qué días no hay jornada. Con eso se sabe cuántas jornadas hay en total, y los feriados no cuentan como
+        inasistencia.
+      }
+    </p>
+  </div>
+</div>
+
+@if (errorCarga()) {
+  <p-message severity="error" [text]="errorCarga()!" />
+}
+
+@if (cargando()) {
+  <p class="cargando">Cargando calendario…</p>
+} @else {
+  <div class="paneles">
+    <!-- ───────────── Semestre ───────────── -->
+    <section class="panel" aria-labelledby="titulo-semestre">
+      <header class="panel-cab cab-con-accion">
+        <div>
+          <h2 id="titulo-semestre">Semestre</h2>
+          <p>Fecha de inicio y cuántas semanas dura. Un semestre suele durar entre 16 y 18 semanas.</p>
+        </div>
+        <button pButton type="button" icon="pi pi-plus" size="small" (click)="abrirNuevoPeriodo()">Nuevo semestre</button>
+      </header>
+
+      <div class="panel-cuerpo">
+        @if (periodos().length === 0) {
+          <p class="vacio">
+            Todavía no hay un semestre. Créalo para que las {{ terminologia.sesiones().toLowerCase() }} se numeren por semana y se calcule el total
+            de {{ terminologia.sesiones().toLowerCase() }}.
+          </p>
+        } @else {
+          <ul class="lista-periodos">
+            @for (p of periodos(); track p.id) {
+              <li [class.en-curso]="p.estado === 'en_curso'">
+                <div class="periodo-datos">
+                  <strong>{{ p.nombre }}</strong>
+                  <span>{{ fechaCorta(p.fecha_inicio) }} → {{ fechaCorta(p.fin) }} · {{ p.semanas }} {{ p.semanas === 1 ? 'semana' : 'semanas' }}</span>
+                </div>
+                <span class="pastilla" [class.activa]="p.estado === 'en_curso'">{{ textoEstado(p) }}</span>
+                <div class="acciones-fila">
+                  <button type="button" class="icono" (click)="abrirEditarPeriodo(p)" [attr.aria-label]="'Editar ' + p.nombre">
+                    <i class="pi pi-pencil" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="icono peligro" (click)="confirmarEliminarPeriodo(p)" [attr.aria-label]="'Eliminar ' + p.nombre">
+                    <i class="pi pi-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (vigente(); as v) {
+          <div class="semanas-bloque">
+            <div class="semanas-titulo">
+              <h3>{{ v.nombre }} de un vistazo</h3>
+              <span>{{ textoSemanaActual() }}</span>
+            </div>
+            <ol class="semanas" aria-label="Semanas del semestre">
+              @for (s of semanas(); track s.numero) {
+                <li
+                  class="semana"
+                  tabindex="0"
+                  [class.actual]="s.actual"
+                  [class.pasada]="s.pasada"
+                  [class.receso]="s.receso"
+                  [class.con-dias]="s.dias.length > 0 && !s.receso"
+                  [attr.aria-label]="s.etiqueta"
+                  [attr.aria-current]="s.actual ? 'date' : null"
+                  [attr.title]="s.etiqueta"
+                >
+                  <span class="semana-n">S{{ s.numero }}</span>
+                  <span class="semana-fecha">{{ fechaMuyCorta(s.desde) }}</span>
+                  @if (s.dias.length > 0) {
+                    <span class="semana-marca" aria-hidden="true">{{ s.receso ? 'Receso' : s.dias.length + (s.dias.length === 1 ? ' día' : ' días') }}</span>
+                  }
+                </li>
+              }
+            </ol>
+            <ul class="leyenda" aria-hidden="true">
+              <li><span class="cuadro actual"></span> Esta semana</li>
+              <li><span class="cuadro con-dias"></span> Con días sin clases</li>
+              <li><span class="cuadro receso"></span> Semana sin clases</li>
+            </ul>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- ───────────── Días sin clases ───────────── -->
+    <section class="panel" aria-labelledby="titulo-dias">
+      <header class="panel-cab cab-con-accion">
+        <div>
+          <h2 id="titulo-dias">Días sin {{ terminologia.sesiones().toLowerCase() }}</h2>
+          <p>Feriados, suspensiones y recesos. Esos días no cuentan en el total ni como inasistencia.</p>
+        </div>
+        <button pButton type="button" icon="pi pi-plus" size="small" (click)="abrirNuevoDia()">Agregar días</button>
+      </header>
+
+      <div class="panel-cuerpo">
+        <div class="carga-feriados">
+          @for (anio of anios; track anio) {
+            <button
+              pButton
+              type="button"
+              icon="pi pi-download"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="cargandoFeriados() === anio"
+              [disabled]="cargandoFeriados() !== null"
+              (click)="cargarFeriadosChile(anio)"
+            >
+              Cargar feriados de Chile {{ anio }}
+            </button>
+          }
+          <span class="ayuda">Son los feriados legales. Revísalos con el calendario oficial y agrega los días sin clases propios de tu institución.</span>
+        </div>
+
+        @if (vigente()) {
+          <p class="impacto">
+            <i class="pi pi-info-circle" aria-hidden="true"></i>
+            @if (impacto().dias === 0) {
+              Ningún día sin clases cae dentro de {{ vigente()!.nombre }}.
+            } @else {
+              <span>
+                {{ impacto().dias }} {{ impacto().dias === 1 ? 'día sin clases cae' : 'días sin clases caen' }} dentro de {{ vigente()!.nombre }}
+                @if (impacto().clases > 0) {
+                  y quitan {{ impacto().clases }} {{ impacto().clases === 1 ? terminologia.sesion().toLowerCase() : terminologia.sesiones().toLowerCase() }} del horario.
+                } @else {
+                  (ninguno coincide con una {{ terminologia.sesion().toLowerCase() }} del horario).
+                }
+              </span>
+            }
+          </p>
+          <label class="filtro">
+            <input type="checkbox" [ngModel]="soloSemestre()" (ngModelChange)="soloSemestre.set($event)" />
+            Mostrar solo los del semestre
+          </label>
+        }
+
+        @if (diasPorMes().length === 0) {
+          <p class="vacio">
+            {{ totalDias() === 0 ? 'No hay días sin clases cargados.' : 'No hay días sin clases dentro de este semestre.' }}
+          </p>
+        } @else {
+          @for (mes of diasPorMes(); track mes.clave) {
+            <div class="mes">
+              <h3>{{ mes.titulo }}</h3>
+              <ul class="lista-dias">
+                @for (d of mes.dias; track d.id) {
+                  <li [class.fuera]="!d.enSemestre">
+                    <span class="dia-fecha">{{ fechaCorta(d.fecha) }}</span>
+                    <span class="dia-nombre">{{ d.nombre }}</span>
+                    <span class="pastilla" [attr.data-tipo]="d.tipo">{{ rotuloTipo[d.tipo] }}</span>
+                    <span class="dia-impacto">
+                      @if (d.enSemestre && d.clasesQuitadas > 0) {
+                        Quita {{ d.clasesQuitadas }}
+                      }
+                    </span>
+                    <button type="button" class="icono peligro" (click)="quitarDia(d)" [attr.aria-label]="'Quitar ' + d.nombre + ' del ' + fechaCorta(d.fecha)">
+                      <i class="pi pi-times" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        }
+      </div>
+    </section>
+
+    <!-- ───────────── Asistencia mínima ───────────── -->
+    <section class="panel" aria-labelledby="titulo-minimo">
+      <header class="panel-cab">
+        <h2 id="titulo-minimo">{{ tituloMinimo() }}</h2>
+        <p>
+          @if (terminologia.esEducativa()) {
+            Con este porcentaje se calcula cuántas veces puede faltar cada alumno en cada asignatura, y se le avisa cuando le quedan pocas faltas.
+          } @else {
+            Con este porcentaje se calcula cuántas veces puede faltar cada empleado, y se le avisa cuando le quedan pocas faltas.
+          }
+        </p>
+      </header>
+
+      <div class="panel-cuerpo">
+        <div class="minimo-institucion">
+          <label class="filtro">
+            <input type="checkbox" [ngModel]="minimoActivo()" (ngModelChange)="alternarMinimo($event)" />
+            Exigir un mínimo de asistencia
+          </label>
+
+          @if (minimoActivo()) {
+            <div class="campo-minimo">
+              <label for="minimo-institucion">Porcentaje</label>
+              <p-inputnumber
+                inputId="minimo-institucion"
+                [ngModel]="minimoValor()"
+                (ngModelChange)="minimoValor.set($event)"
+                [min]="1"
+                [max]="100"
+                suffix=" %"
+                [useGrouping]="false"
+              />
+            </div>
+          }
+
+          <button pButton type="button" size="small" (click)="guardarMinimoInstitucion()" [loading]="guardandoMinimo()" [disabled]="!minimoCambiado() || guardandoMinimo()">
+            Guardar
+          </button>
+        </div>
+
+        @if (ejemploMinimo(); as ejemplo) {
+          <p class="ayuda">{{ ejemplo }}</p>
+        } @else {
+          <p class="ayuda">Sin mínimo, se muestra el porcentaje de asistencia pero no se avisa de ningún riesgo.</p>
+        }
+
+        @if (terminologia.esEducativa()) {
+          <h3 class="subtitulo-seccion">Mínimo propio por asignatura</h3>
+          <p class="ayuda">Algunas asignaturas exigen más que el resto. Déjalo vacío para usar el de la institución.</p>
+
+          @if (asignaturas().length === 0) {
+            <p class="vacio">Todavía no hay asignaturas. Créalas en la sección Cursos.</p>
+          } @else {
+            <ul class="lista-minimos">
+              @for (a of asignaturas(); track a.id) {
+                <li>
+                  <label class="min-nombre" [for]="'min-' + a.id">
+                    <strong>{{ a.nombre }}</strong>
+                    <span>{{ a.grupo }}</span>
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'min-' + a.id"
+                    [ngModel]="valorMinimoAsignatura(a)"
+                    (ngModelChange)="editarMinimoAsignatura(a, $event)"
+                    [min]="1"
+                    [max]="100"
+                    suffix=" %"
+                    [useGrouping]="false"
+                    [placeholder]="minimoInstitucion() ? 'Usa ' + minimoInstitucion() + ' %' : 'Sin mínimo'"
+                  />
+                  <div class="acciones-fila">
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      [outlined]="true"
+                      [loading]="guardandoFila().has(a.id)"
+                      [disabled]="!filaCambiada(a) || guardandoFila().has(a.id)"
+                      (click)="guardarMinimoAsignatura(a)"
+                    >
+                      Guardar
+                    </button>
+                    @if (valorMinimoAsignatura(a) !== null) {
+                      <button type="button" class="icono" (click)="quitarMinimoAsignatura(a)" [attr.aria-label]="'Usar el mínimo de la institución en ' + a.nombre + ' de ' + a.grupo">
+                        <i class="pi pi-undo" aria-hidden="true"></i>
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+    </section>
+  </div>
+}
+
+<!-- ───────────── Diálogo: semestre ───────────── -->
+<p-dialog
+  [header]="editandoPeriodo() ? 'Editar semestre' : 'Nuevo semestre'"
+  [(visible)]="dialogoPeriodo"
+  [modal]="true"
+  [style]="{ width: '440px', maxWidth: '92vw' }"
+>
+  <form class="form-dialogo" [formGroup]="formPeriodo" (ngSubmit)="guardarPeriodo()">
+    <div class="campo">
+      <label for="periodo-nombre">Nombre</label>
+      <input pInputText id="periodo-nombre" formControlName="nombre" maxlength="60" placeholder="Ej: Primer semestre 2027" />
+    </div>
+
+    <div class="fila-dos">
+      <div class="campo">
+        <label for="periodo-inicio">Empieza el</label>
+        <input pInputText id="periodo-inicio" type="date" formControlName="fecha_inicio" />
+      </div>
+      <div class="campo">
+        <label for="periodo-semanas">Semanas</label>
+        <p-inputnumber inputId="periodo-semanas" formControlName="semanas" [min]="1" [max]="60" [useGrouping]="false" suffix=" sem." />
+      </div>
+    </div>
+
+    @if (vistaPreviaPeriodo(); as fin) {
+      <p class="vista-previa"><i class="pi pi-calendar" aria-hidden="true"></i> Termina el {{ fechaCorta(fin) }}.</p>
+    }
+
+    @if (errorPeriodo()) {
+      <p-message severity="error" [text]="errorPeriodo()!" />
+    }
+
+    <div class="acciones-dialogo">
+      <button pButton type="submit" [loading]="guardandoPeriodo()" [disabled]="guardandoPeriodo()">{{ editandoPeriodo() ? 'Guardar cambios' : 'Crear semestre' }}</button>
+    </div>
+  </form>
+</p-dialog>
+
+<!-- ───────────── Diálogo: días sin clases ───────────── -->
+<p-dialog header="Agregar días sin clases" [(visible)]="dialogoDia" [modal]="true" [style]="{ width: '460px', maxWidth: '92vw' }">
+  <form class="form-dialogo" [formGroup]="formDia" (ngSubmit)="guardarDia()">
+    <div class="campo">
+      <label for="dia-tipo">Tipo</label>
+      <p-select inputId="dia-tipo" formControlName="tipo" [options]="tiposDia" optionLabel="etiqueta" optionValue="valor" appendTo="body" />
+    </div>
+
+    <div class="campo">
+      <label for="dia-nombre">Nombre</label>
+      <input pInputText id="dia-nombre" formControlName="nombre" maxlength="80" placeholder="Ej: Semana de receso" />
+    </div>
+
+    <div class="fila-dos">
+      <div class="campo">
+        <label for="dia-desde">Desde</label>
+        <input pInputText id="dia-desde" type="date" formControlName="desde" />
+      </div>
+      <div class="campo">
+        <label for="dia-hasta">Hasta <span class="opcional">(opcional)</span></label>
+        <input pInputText id="dia-hasta" type="date" formControlName="hasta" />
+      </div>
+    </div>
+    <p class="ayuda">Si es un solo día, deja «Hasta» vacío. Para un receso, indica el primer y el último día.</p>
+
+    <label class="filtro">
+      <input type="checkbox" formControlName="omitirFinDeSemana" />
+      Omitir sábados y domingos en un rango
+    </label>
+
+    @if (errorDia()) {
+      <p-message severity="error" [text]="errorDia()!" />
+    }
+
+    <div class="acciones-dialogo">
+      <button pButton type="submit" [loading]="guardandoDia()" [disabled]="guardandoDia()">Agregar</button>
+    </div>
+  </form>
+</p-dialog>

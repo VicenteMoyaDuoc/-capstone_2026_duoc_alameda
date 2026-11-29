@@ -1,0 +1,23 @@
+<app-marco-movil>
+  <div saludo>
+    <p class="hola">Hola,</p>
+    <h1>{{ primerNombre }}</h1>
+    <p class="bajada">Tu horario de la semana</p>
+  </div>
+
+  @if (cargando()) {
+    <p class="cargando">Cargando…</p>
+  } @else if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  } @else {
+    <app-clase-ahora [bloques]="bloques()" [sesion]="sesion()" [planificaciones]="contexto().planificaciones" [diasNoLectivos]="contexto().diasNoLectivos" />
+    <app-calendario-horario
+      [bloques]="bloques()"
+      [diasNoLectivos]="contexto().diasNoLectivos"
+      [periodo]="periodo()"
+      [planificaciones]="contexto().planificaciones"
+      [mostrarResponsable]="true"
+      [nombreSinAsignatura]="terminologia.sesion()"
+    />
+  }
+</app-marco-movil>

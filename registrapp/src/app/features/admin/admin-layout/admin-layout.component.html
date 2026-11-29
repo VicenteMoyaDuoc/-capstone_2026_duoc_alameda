@@ -4,7 +4,7 @@
       <i class="pi pi-bars"></i>
     </button>
     <div class="marca">
-      <img class="marca-logo" src="logo-qr-oscuro.svg" alt="" width="36" height="36" />
+      <img class="marca-logo" [src]="paleta.logoOscuro()" alt="" width="36" height="36" />
       <span class="marca-nombre">Registrapp</span>
     </div>
   </header>
@@ -23,7 +23,7 @@
 
   <aside class="sidebar" [class.abierto]="menuAbierto()">
     <div class="marca">
-      <img class="marca-logo" src="logo-qr-oscuro.svg" alt="" width="36" height="36" />
+      <img class="marca-logo" [src]="paleta.logoOscuro()" alt="" width="36" height="36" />
       <span class="marca-nombre">Registrapp</span>
     </div>
 
@@ -36,6 +36,15 @@
       </a>
       <a routerLink="grupos" routerLinkActive="activo" (click)="cerrarMenu()">
         <i class="pi pi-sitemap"></i> {{ terminologia.grupos() }}
+      </a>
+      <a routerLink="horarios" routerLinkActive="activo" (click)="cerrarMenu()">
+        <i class="pi pi-clock"></i> Horarios
+      </a>
+      <a routerLink="calendario" routerLinkActive="activo" (click)="cerrarMenu()">
+        <i class="pi pi-calendar"></i> Calendario académico
+      </a>
+      <a routerLink="planificacion" routerLinkActive="activo" (click)="cerrarMenu()">
+        <i class="pi pi-book"></i> Planificación
       </a>
       <a routerLink="usuarios" routerLinkActive="activo" (click)="cerrarMenu()">
         <i class="pi pi-users"></i> Usuarios

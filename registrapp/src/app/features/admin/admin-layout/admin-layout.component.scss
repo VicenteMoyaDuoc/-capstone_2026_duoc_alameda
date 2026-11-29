@@ -69,7 +69,7 @@ nav {
     gap: 12px;
     padding: 12px 20px;
     border-radius: 0;
-    color: #a4a6b3;
+    color: var(--rp-ink-muted);
     text-decoration: none;
     font-size: 14.5px;
     font-weight: 500;
@@ -135,7 +135,7 @@ nav {
     }
 
     .rol {
-      color: #838591;
+      color: var(--rp-ink-muted-2);
       font-size: 12px;
     }
   }
@@ -143,7 +143,7 @@ nav {
   .boton-salir {
     background: transparent;
     border: none;
-    color: #838591;
+    color: var(--rp-ink-muted-2);
     cursor: pointer;
     padding: 6px;
     border-radius: 0;

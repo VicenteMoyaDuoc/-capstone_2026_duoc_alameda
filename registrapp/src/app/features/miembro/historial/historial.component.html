@@ -1,7 +1,7 @@
 <app-marco-movil>
   <div saludo>
-    <h1>Mi historial</h1>
-    <p class="bajada">Tus {{ terminologia.sesiones().toLowerCase() }} registradas</p>
+    <h1>Mi asistencia</h1>
+    <p class="bajada">Tu porcentaje por {{ terminologia.esEducativa() ? 'asignatura' : 'departamento' }} y tus {{ terminologia.sesiones().toLowerCase() }} registradas</p>
   </div>
 
   <section class="m-tarjeta resumen">
@@ -29,7 +29,13 @@
     }
   </section>
 
+  @if (!cargando() && resumenes().length > 0) {
+    <h2 class="subtitulo">Por {{ terminologia.esEducativa() ? 'asignatura' : 'departamento' }}</h2>
+    <app-asistencia-asignaturas [resumenes]="resumenes()" />
+  }
+
   @if (!cargando()) {
+    <h2 class="subtitulo">Registros</h2>
     <div class="filtros" role="group" aria-label="Filtrar registros">
       @for (f of filtros; track f.id) {
         <button type="button" [class.activo]="filtro() === f.id" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">

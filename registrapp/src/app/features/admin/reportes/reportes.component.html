@@ -319,6 +319,11 @@
           }
         }
 
+        <!-- ───────── Mínimo de asistencia ───────── -->
+        @case ('minimo') {
+          <app-alumnos-bajo-minimo [grupoId]="grupoId()" [asignaturaId]="asignaturaId()" />
+        }
+
         <!-- ───────── Detalle ───────── -->
         @case ('detalle') {
           <div class="panel panel-tabla">

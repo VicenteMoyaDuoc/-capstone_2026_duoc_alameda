@@ -4,30 +4,41 @@ import { MarcoMovilComponent } from '../../../shared/components/marco-movil/marc
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
+import { HorarioService, type SesionAbierta } from '../../../core/services/horario.service';
+import { AsistenciaPersonaService } from '../../../core/services/asistencia-persona.service';
+import { AsistenciaAsignaturasComponent } from '../../../shared/components/asistencia-asignaturas/asistencia-asignaturas.component';
+import type { ResumenAsistenciaClase } from '../../../core/utils/asistencia-asignatura';
+import { requierenAtencion } from '../../../core/utils/asistencia-presentacion';
+import { ClaseAhoraComponent } from '../../../shared/components/clase-ahora/clase-ahora.component';
+import type { BloqueDetallado } from '../../../core/models/models';
 import { calcularMetricas, nivelAsistencia, type FilaDetalleAsistencia } from '../../../core/utils/metricas-asistencia';
-
-const META = 85;
 
 @Component({
   selector: 'app-inicio',
   standalone: true,
-  imports: [RouterLink, MarcoMovilComponent],
+  imports: [RouterLink, MarcoMovilComponent, ClaseAhoraComponent, AsistenciaAsignaturasComponent],
   templateUrl: './inicio.component.html',
   styleUrl: './inicio.component.scss'
 })
 export class InicioComponent {
   private readonly supabase = inject(SupabaseService).client;
   private readonly auth = inject(AuthService);
+  private readonly horarios = inject(HorarioService);
+  private readonly asistencia = inject(AsistenciaPersonaService);
   readonly terminologia = inject(TerminologiaService);
 
   readonly cargando = signal(true);
   readonly nombreGrupo = signal<string | null>(null);
   readonly filas = signal<FilaDetalleAsistencia[]>([]);
+  readonly bloques = signal<BloqueDetallado[]>([]);
+  readonly sesionAbierta = signal<SesionAbierta | null>(null);
+  readonly resumenes = signal<ResumenAsistenciaClase[]>([]);
 
-  readonly meta = META;
   readonly metricas = computed(() => calcularMetricas(this.filas()));
   readonly ausencias = computed(() => this.filas().filter((f) => f.estado === 'ausente').length);
   readonly nivel = computed(() => nivelAsistencia(this.metricas().porcentajeAsistencia));
+  /** Asignaturas en riesgo o bajo el mínimo: lo único que se destaca en el inicio. */
+  readonly atencion = computed(() => requierenAtencion(this.resumenes()));
   readonly ultimos = computed(() => [...this.filas()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 4));
 
   constructor() {
@@ -59,14 +70,19 @@ export class InicioComponent {
       return;
     }
 
-    const [grupo, detalle] = await Promise.all([
+    const [grupo, datos, sesion] = await Promise.all([
       usuario.grupo_id ? this.supabase.from('grupos').select('nombre').eq('id', usuario.grupo_id).single() : Promise.resolve({ data: null }),
-      // RLS limita v_asistencia_detalle a las propias filas de un miembro.
-      this.supabase.from('v_asistencia_detalle').select('*').eq('usuario_id', usuario.id)
+      // RLS limita v_asistencia_detalle a las propias filas de un miembro. El horario y el calendario son extras:
+      // si no están disponibles, la pantalla sigue funcionando sin ellos.
+      this.asistencia.cargar(usuario),
+      this.horarios.sesionAbierta().catch(() => null)
     ]);
 
+    this.bloques.set(datos.bloques);
+    this.sesionAbierta.set(sesion);
+    this.resumenes.set(datos.resumenes);
     this.nombreGrupo.set((grupo.data as { nombre?: string } | null)?.nombre ?? null);
-    this.filas.set((detalle.data as FilaDetalleAsistencia[]) ?? []);
+    this.filas.set(datos.filas);
     this.cargando.set(false);
   }
 }

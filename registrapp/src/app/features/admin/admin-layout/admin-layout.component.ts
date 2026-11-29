@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { SolicitudesService } from '../../../core/services/solicitudes.service';
+import { PaletaService } from '../../../core/services/paleta.service';
 
 @Component({
   selector: 'app-admin-layout',
@@ -12,6 +13,7 @@ import { SolicitudesService } from '../../../core/services/solicitudes.service';
   styleUrl: './admin-layout.component.scss'
 })
 export class AdminLayoutComponent {
+  readonly paleta = inject(PaletaService);
   readonly auth = inject(AuthService);
   readonly terminologia = inject(TerminologiaService);
   readonly solicitudes = inject(SolicitudesService);

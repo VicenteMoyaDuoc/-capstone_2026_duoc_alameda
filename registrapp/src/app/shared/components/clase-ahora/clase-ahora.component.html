@@ -1,0 +1,56 @@
+@if (sesion(); as abierta) {
+  <section class="m-tarjeta ahora abierta" aria-live="polite">
+    <p class="etiqueta">
+      <i class="pi pi-qrcode" aria-hidden="true"></i>
+      Asistencia abierta
+      @if (fueraDeHorario()) {
+        <span class="marca-repo">Reposición</span>
+      }
+    </p>
+    <strong class="titulo">{{ abierta.asignatura ?? terminologia.sesion() }}</strong>
+    <span class="detalle">Tu {{ terminologia.responsable().toLowerCase() }} ya puede tomar asistencia: escanea el código QR.</span>
+    @if (planSesion(); as plan) {
+      <span class="plan" [attr.data-tipo]="plan.tipo"><b>{{ rotuloPlan(plan.tipo) }}</b> {{ plan.tema }}</span>
+    }
+    <a class="boton" routerLink="/miembro/escanear">
+      <i class="pi pi-qrcode" aria-hidden="true"></i>
+      Registrar asistencia
+    </a>
+  </section>
+} @else if (noLectivoHoy()) {
+  @let feriado = noLectivoHoy()!;
+  <section class="m-tarjeta ahora">
+    <p class="etiqueta">Hoy no hay {{ terminologia.sesiones().toLowerCase() }}</p>
+    <strong class="titulo">{{ feriado.nombre }}</strong>
+    <span class="detalle">{{ feriado.rotulo }}.
+      @if (estado().siguiente) {
+        La siguiente es {{ cuandoSiguiente().toLowerCase() }} · {{ titulo(estado().siguiente!.bloque) }}.
+      }
+    </span>
+  </section>
+} @else if (estado().actual) {
+  @let actual = estado().actual!;
+  <section class="m-tarjeta ahora en-curso">
+    <p class="etiqueta">Ahora</p>
+    <strong class="titulo">{{ titulo(actual) }}</strong>
+    <span class="detalle">{{ detalle(actual) }}</span>
+    @if (planActual(); as plan) {
+      <span class="plan" [attr.data-tipo]="plan.tipo"><b>{{ rotuloPlan(plan.tipo) }}</b> {{ plan.tema }}</span>
+    }
+  </section>
+} @else if (estado().siguiente) {
+  @let siguiente = estado().siguiente!;
+  <section class="m-tarjeta ahora">
+    <p class="etiqueta">Ahora no tienes {{ terminologia.sesion().toLowerCase() }} · Siguiente</p>
+    <strong class="titulo">{{ cuandoSiguiente() }} · {{ titulo(siguiente.bloque) }}</strong>
+    <span class="detalle">{{ detalle(siguiente.bloque) }}</span>
+    @if (planSiguiente(); as plan) {
+      <span class="plan" [attr.data-tipo]="plan.tipo"><b>{{ rotuloPlan(plan.tipo) }}</b> {{ plan.tema }}</span>
+    }
+  </section>
+} @else {
+  <section class="m-tarjeta ahora">
+    <p class="etiqueta">Horario</p>
+    <span class="detalle">Todavía no hay {{ terminologia.sesiones().toLowerCase() }} cargadas en tu horario.</span>
+  </section>
+}

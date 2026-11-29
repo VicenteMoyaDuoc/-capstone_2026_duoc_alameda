@@ -6,8 +6,8 @@
 }
 
 .dash {
-  --d-grid: #e9eae4;
-  --d-serie: #2a78d6;
+  --d-grid: var(--rp-track);
+  --d-serie: var(--rp-serie);
   --d-bien: #0ca30c;
   --d-regular: #fab219;
   --d-bajo: #d03b3b;
@@ -420,7 +420,7 @@ h1 {
 
     strong {
       display: block;
-      color: #b9bccb;
+      color: var(--rp-ink-text);
       font-weight: 600;
     }
   }
@@ -766,7 +766,7 @@ h1 {
 }
 
 .skel {
-  background: linear-gradient(90deg, #eceee6 25%, #f7f8f3 50%, #eceee6 75%);
+  background: linear-gradient(90deg, var(--rp-sunken) 25%, var(--rp-sunken-2) 50%, var(--rp-sunken) 75%);
   background-size: 200% 100%;
   animation: brillo 1.4s ease-in-out infinite;
 

@@ -39,6 +39,9 @@ export type CodigoError =
   | 'ASIGNATURA_DUPLICADA'
   | 'GRUPO_DUPLICADO'
   | 'RESPONSABLE_INVALIDO'
+  | 'HORARIO_CURSO_OCUPADO'
+  | 'HORARIO_RESPONSABLE_OCUPADO'
+  | 'PERIODO_SUPERPUESTO'
   | 'ADMIN_UNICO_NO_DESACTIVABLE'
   | 'AUTODESACTIVACION'
   | 'USUARIO_NO_ENCONTRADO';
@@ -129,6 +132,9 @@ export const CATALOGO: Record<CodigoError, EntradaCatalogo> = {
     glosa: 'El responsable elegido no es válido: debe ser un profesor activo de la misma institución.',
     reintentable: false
   },
+  HORARIO_CURSO_OCUPADO: { categoria: 'negocio', glosa: 'Ese curso ya tiene otra clase en ese horario.', reintentable: false },
+  HORARIO_RESPONSABLE_OCUPADO: { categoria: 'negocio', glosa: 'Esa persona ya tiene otra clase en ese horario.', reintentable: false },
+  PERIODO_SUPERPUESTO: { categoria: 'negocio', glosa: 'Ese período se superpone con otro período académico.', reintentable: false },
   ADMIN_UNICO_NO_DESACTIVABLE: {
     categoria: 'negocio',
     glosa: 'No puedes desactivar al único administrador de la institución.',
@@ -268,6 +274,10 @@ export function clasificarError(error: unknown, codigoServidor?: string): Codigo
       return 'REGISTRO_DUPLICADO';
     case '23514':
       if (texto.includes('ya fue resuelta')) return 'SOLICITUD_YA_RESUELTA';
+      // el horario va antes: sus mensajes también nombran al responsable
+      if (texto.includes('el curso ya tiene otra clase')) return 'HORARIO_CURSO_OCUPADO';
+      if (texto.includes('el responsable ya tiene otra clase')) return 'HORARIO_RESPONSABLE_OCUPADO';
+      if (texto.includes('se superpone con otro período')) return 'PERIODO_SUPERPUESTO';
       if (texto.includes('responsable')) return 'RESPONSABLE_INVALIDO';
       return 'DATOS_INVALIDOS';
     case '23503':

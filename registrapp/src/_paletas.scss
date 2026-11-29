@@ -1,0 +1,176 @@
+// Paletas de color de Registrapp. Cada institución elige una; se aplica con el atributo
+// data-paleta del elemento <html> (ver PaletaService). Para agregar una paleta nueva:
+// 1) sumarla a este mapa, 2) sumarla a PALETAS en core/services/paleta.service.ts y
+// 3) agregarla al CHECK de instituciones.paleta en una migración nueva.
+//
+// Los colores de estado (a tiempo / tardanza / ausente) NO cambian con la paleta: tienen significado.
+@use 'sass:map';
+
+$paletas: (
+  'lima': (
+    'ink': #16171c,
+    'ink-soft': #202128,
+    'ink-border': #2b2c34,
+    'ink-muted': #a4a6b3,
+    'ink-muted2': #838591,
+    'ink-text': #c9cbd6,
+    'accent': #c6f135,
+    'accent-ink': #16171c,
+    'accent-soft': #eaf9d9,
+    'accent-strong': #3f7d1c,
+    'bg': #f3f4ef,
+    'surface': #ffffff,
+    'border': #e7e8e2,
+    'text': #16171c,
+    'muted': #6c6e65,
+    'sunken': #eceee6,
+    'sunken2': #f7f8f3,
+    'track': #e9eae4,
+    'serie': #2a78d6
+  ),
+  'oceano': (
+    'ink': #0d2438,
+    'ink-soft': #15314a,
+    'ink-border': #20415c,
+    'ink-muted': #9db4c6,
+    'ink-muted2': #7a95a9,
+    'ink-text': #c5d6e3,
+    'accent': #2fd0c6,
+    'accent-ink': #06222b,
+    'accent-soft': #dcf7f4,
+    'accent-strong': #0b7a75,
+    'bg': #f0f5f8,
+    'surface': #ffffff,
+    'border': #dce6ec,
+    'text': #0d2438,
+    'muted': #566b7c,
+    'sunken': #e6eef3,
+    'sunken2': #f4f8fa,
+    'track': #dfe8ee,
+    'serie': #1f7fb8
+  ),
+  'bosque': (
+    'ink': #0f2a20,
+    'ink-soft': #17382c,
+    'ink-border': #234a3a,
+    'ink-muted': #9dbbad,
+    'ink-muted2': #7c9d8d,
+    'ink-text': #c5dccf,
+    'accent': #7fe0b0,
+    'accent-ink': #0f2a20,
+    'accent-soft': #dff6ea,
+    'accent-strong': #0d6e47,
+    'bg': #f1f5f1,
+    'surface': #ffffff,
+    'border': #dfe8df,
+    'text': #0f2a20,
+    'muted': #587063,
+    'sunken': #e7eee8,
+    'sunken2': #f5f8f5,
+    'track': #dfe8e0,
+    'serie': #138a8a
+  ),
+  'atardecer': (
+    'ink': #2b1a17,
+    'ink-soft': #3a2420,
+    'ink-border': #4d312b,
+    'ink-muted': #c4a8a1,
+    'ink-muted2': #a58882,
+    'ink-text': #e5cfc9,
+    'accent': #ff9a5c,
+    'accent-ink': #2b1a17,
+    'accent-soft': #ffe9da,
+    'accent-strong': #b4430f,
+    'bg': #f8f3ee,
+    'surface': #ffffff,
+    'border': #eadfd6,
+    'text': #2b1a17,
+    'muted': #765e55,
+    'sunken': #f0e7df,
+    'sunken2': #faf6f2,
+    'track': #eaded4,
+    'serie': #d9622a
+  ),
+  'violeta': (
+    'ink': #1c1535,
+    'ink-soft': #271f47,
+    'ink-border': #382e5f,
+    'ink-muted': #b3a9d6,
+    'ink-muted2': #8f85b6,
+    'ink-text': #d6d0ec,
+    'accent': #b69cff,
+    'accent-ink': #1c1535,
+    'accent-soft': #ece6ff,
+    'accent-strong': #5b3fc4,
+    'bg': #f5f3fa,
+    'surface': #ffffff,
+    'border': #e4e0f0,
+    'text': #1c1535,
+    'muted': #615b7c,
+    'sunken': #ebe8f4,
+    'sunken2': #f7f6fb,
+    'track': #e3dfef,
+    'serie': #6d4fe0
+  ),
+  'grafito': (
+    'ink': #1d2129,
+    'ink-soft': #272c36,
+    'ink-border': #343a47,
+    'ink-muted': #a3aab8,
+    'ink-muted2': #818998,
+    'ink-text': #cdd2dc,
+    'accent': #6fa8ff,
+    'accent-ink': #0b1a33,
+    'accent-soft': #e3eeff,
+    'accent-strong': #1f5fc4,
+    'bg': #f3f4f7,
+    'surface': #ffffff,
+    'border': #e2e5ec,
+    'text': #1d2129,
+    'muted': #626978,
+    'sunken': #eaecf1,
+    'sunken2': #f6f7fa,
+    'track': #e1e4eb,
+    'serie': #2a78d6
+  )
+);
+
+// Variables de una paleta. El tema de PrimeNG (botones, campos, etc.) se deriva del acento en TypeScript
+// (core/utils/tema-primeng.ts), porque PrimeNG resuelve sus colores al iniciarse.
+@mixin definir($p) {
+  --rp-ink: #{map.get($p, 'ink')};
+  --rp-ink-soft: #{map.get($p, 'ink-soft')};
+  --rp-ink-border: #{map.get($p, 'ink-border')};
+  --rp-ink-muted: #{map.get($p, 'ink-muted')};
+  --rp-ink-muted-2: #{map.get($p, 'ink-muted2')};
+  --rp-ink-text: #{map.get($p, 'ink-text')};
+  --rp-accent: #{map.get($p, 'accent')};
+  --rp-accent-ink: #{map.get($p, 'accent-ink')};
+  --rp-accent-soft: #{map.get($p, 'accent-soft')};
+  --rp-accent-strong: #{map.get($p, 'accent-strong')};
+  --rp-bg: #{map.get($p, 'bg')};
+  --rp-surface: #{map.get($p, 'surface')};
+  --rp-border: #{map.get($p, 'border')};
+  --rp-text: #{map.get($p, 'text')};
+  --rp-text-muted: #{map.get($p, 'muted')};
+  --rp-sunken: #{map.get($p, 'sunken')};
+  --rp-sunken-2: #{map.get($p, 'sunken2')};
+  --rp-track: #{map.get($p, 'track')};
+  --rp-serie: #{map.get($p, 'serie')};
+}
+
+// Paleta por defecto (Lima).
+:root {
+  @include definir(map.get($paletas, 'lima'));
+  --rp-radius-lg: 2px;
+  --rp-radius-md: 2px;
+  --rp-radius-sm: 2px;
+  --rp-shadow-card: none;
+}
+
+// Una regla por paleta; el selector sirve para <html> y para las miniaturas del selector de paleta.
+@each $id, $p in $paletas {
+  [data-paleta='#{$id}'] {
+    @include definir($p);
+  }
+}

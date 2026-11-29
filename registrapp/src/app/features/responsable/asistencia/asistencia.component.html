@@ -1,0 +1,100 @@
+<app-marco-movil [pestanas]="pestanas()">
+  <div saludo>
+    <p class="hola">Hola, {{ primerNombre }}</p>
+    <h1>Asistencia de mis {{ terminologia.grupos().toLowerCase() }}</h1>
+    <p class="bajada">Quién va bien y quién está cerca de quedar bajo el {{ palabraMinimo().toLowerCase() }} exigido.</p>
+  </div>
+
+  @if (cargando()) {
+    <p class="cargando">Cargando…</p>
+  } @else {
+    @if (error()) {
+      <p-message severity="error" [text]="error()!" />
+    }
+
+    @if (opciones().length === 0) {
+      <p-message severity="warn" [text]="'No tienes ' + (terminologia.esEducativa() ? 'ninguna asignatura' : 'ningún departamento') + ' asignado todavía.'" />
+    } @else {
+      @if (opciones().length > 1) {
+        <section class="m-tarjeta selector">
+          <app-selector-clase
+            [opciones]="opcionesSelector()"
+            [seleccion]="opcionId()"
+            (seleccionChange)="elegirOpcion($event)"
+            [etiquetaGrupo]="terminologia.esEducativa() ? 'Curso' : terminologia.grupo()"
+            idBase="asistencia-clase"
+          />
+        </section>
+      }
+
+      @if (cargandoAlumnos()) {
+        <p class="cargando">Cargando…</p>
+      } @else if (alumnos().length === 0) {
+        <section class="m-tarjeta">
+          <p class="vacio">Todavía no hay {{ terminologia.sesiones().toLowerCase() }} terminadas con asistencia en esta clase.</p>
+        </section>
+      } @else {
+        <section class="m-tarjeta resumen" [class.alerta]="hayAlerta()">
+          <p class="frase" role="status">{{ frase() }}</p>
+          @if (referencia(); as ref) {
+            <p class="detalle-ref">
+              @if (ref.minimo !== null) {
+                {{ palabraMinimo() }} exigido: <strong>{{ ref.minimo }} %</strong>
+              } @else {
+                Sin {{ palabraMinimo().toLowerCase() }} exigido
+              }
+              @if (ref.totalSemestre !== null) {
+                · {{ ref.totalSemestre }} {{ terminologia.sesiones().toLowerCase() }} en el semestre ({{ ref.realizadas }} realizadas)
+              } @else {
+                · El semestre aún no está configurado: no se puede calcular cuántas faltas les quedan.
+              }
+            </p>
+          }
+        </section>
+
+        <div class="filtros" role="group" aria-label="Filtrar alumnos">
+          @for (f of filtros(); track f.id) {
+            <button type="button" [class.activo]="filtro() === f.id" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">
+              {{ f.nombre }}
+            </button>
+          }
+        </div>
+
+        <section class="m-tarjeta">
+          @if (visibles().length === 0) {
+            <p class="vacio">Nadie coincide con ese filtro.</p>
+          } @else {
+            <ul class="alumnos">
+              @for (a of visibles(); track a.usuarioId) {
+                <li [attr.data-estado]="a.resumen.estado">
+                  <div class="persona">
+                    <strong>{{ a.nombreCompleto }}</strong>
+                    <span>
+                      @if (a.resumen.realizadas > 0) {
+                        Asistió a {{ a.resumen.asistidas }} de {{ a.resumen.realizadas }}
+                      } @else {
+                        Sin registros
+                      }
+                      · {{ faltas(a) }}
+                    </span>
+                  </div>
+                  <div class="cifra">
+                    <strong>{{ porcentaje(a) }}@if (a.resumen.porcentaje !== null) {<small>%</small>}</strong>
+                    <span
+                      class="m-pastilla"
+                      [class.tardanza]="a.resumen.estado === 'riesgo'"
+                      [class.ausente]="a.resumen.estado === 'bajo_minimo'"
+                      [class.neutra]="a.resumen.estado === 'sin_datos' || a.resumen.estado === 'sin_minimo'"
+                    >
+                      {{ etiqueta(a) }}
+                    </span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    }
+  }
+</app-marco-movil>

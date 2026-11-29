@@ -4,6 +4,9 @@
  */
 import { Rol, Usuario } from '../models/models';
 import { environment } from '../../../environments/environment';
+import { bloquesChocan, diaDeLaSemana, momentoEnSantiago, sumarDias } from '../utils/horario';
+import { lunesDe, mapaDeDiasNoLectivos, ocurrencias } from '../utils/calendario';
+import { FERIADOS_CHILE } from '../utils/feriados-chile';
 
 export type Fila = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -40,6 +43,10 @@ export interface BaseDeDatosDev {
   instituciones: Fila[];
   grupos: Fila[];
   asignaturas: Fila[];
+  bloques_horario: Fila[];
+  periodos_academicos: Fila[];
+  dias_no_lectivos: Fila[];
+  planificaciones_clase: Fila[];
   usuarios: Fila[];
   sesiones_asistencia: Fila[];
   asistencias: Fila[];
@@ -53,6 +60,153 @@ function tipoDevActivo(): 'educativa' | 'corporativa' {
   } catch {
     return 'educativa';
   }
+}
+
+const HORAS_DE_CLASE: [string, string][] = [
+  ['08:00', '09:30'],
+  ['09:45', '11:15'],
+  ['11:30', '13:00'],
+  ['14:00', '15:30'],
+  ['15:45', '17:15']
+];
+
+/**
+ * Horario de demostración. En un colegio, cada asignatura se dicta 2 veces por semana (la Matemática, 3) en
+ * bloques de 90 minutos, sin que un curso ni un profesor tengan dos clases a la vez: Marta Soto dicta
+ * Matemática en tres cursos distintos, que es justo el caso que el horario resuelve. En una empresa, cada
+ * departamento tiene su jornada de lunes a viernes. Incluye una reposición de Matemática ya programada.
+ */
+function crearHorarioDev(corporativa: boolean, grupos: Fila[], asignaturas: Fila[], creado: string): Fila[] {
+  const bloques: Fila[] = [];
+  let n = 0;
+  const nuevo = (grupoId: string, asignaturaId: string | null, dia: number, desde: string, hasta: string, sala: string | null, fecha: string | null = null): Fila => ({
+    id: uuid(8000 + ++n),
+    institucion_id: DEV_INSTITUCION_ID,
+    grupo_id: grupoId,
+    asignatura_id: asignaturaId,
+    dia_semana: dia,
+    hora_inicio: `${desde}:00`,
+    hora_fin: `${hasta}:00`,
+    sala,
+    fecha,
+    creado_por: ID_DEV_POR_ROL.administrador,
+    created_at: creado
+  });
+
+  if (corporativa) {
+    const turnos: [string, string][] = [['09:00', '18:00'], ['08:00', '17:00'], ['10:00', '19:00']];
+    grupos.forEach((g, i) => {
+      for (let dia = 1; dia <= 5; dia++) bloques.push(nuevo(g['id'], null, dia, turnos[i][0], turnos[i][1], null));
+    });
+    return bloques;
+  }
+
+  const ocupado = new Set<string>();
+  const salas = ['101', '102', '201', '202', '301'];
+  asignaturas.forEach((asignatura, k) => {
+    const veces = asignatura['nombre'] === 'Matemática' ? 3 : 2;
+    const diasUsados = new Set<number>();
+    for (let v = 0; v < veces; v++) {
+      for (let intento = 0; intento < 25; intento++) {
+        const idx = (k * 7 + v * 11 + intento) % 25;
+        const dia = (idx % 5) + 1;
+        const franja = Math.floor(idx / 5);
+        const claveCurso = `${asignatura['grupo_id']}|${dia}|${franja}`;
+        const claveResp = `${asignatura['responsable_id']}|${dia}|${franja}`;
+        if (diasUsados.has(dia) || ocupado.has(claveCurso) || ocupado.has(claveResp)) continue;
+        ocupado.add(claveCurso);
+        ocupado.add(claveResp);
+        diasUsados.add(dia);
+        const [desde, hasta] = HORAS_DE_CLASE[franja];
+        bloques.push(nuevo(asignatura['grupo_id'], asignatura['id'], dia, desde, hasta, salas[(k + dia) % salas.length]));
+        break;
+      }
+    }
+  });
+
+  // Una reposición de Matemática (4to Medio B) pasado mañana, fuera del horario habitual.
+  const hoy = momentoEnSantiago().fecha;
+  let fecha = sumarDias(hoy, 2);
+  if (diaDeLaSemana(fecha) > 5) fecha = sumarDias(fecha, 8 - diaDeLaSemana(fecha));
+  const matematicaB = asignaturas.find((a) => a['grupo_id'] === ID_GRUPO.b && a['nombre'] === 'Matemática');
+  if (matematicaB) {
+    const reposicion = nuevo(matematicaB['grupo_id'], matematicaB['id'], diaDeLaSemana(fecha), '17:30', '19:00', '101', fecha);
+    if (!bloques.some((b) => bloquesChocan(b as never, reposicion as never))) bloques.push(reposicion);
+  }
+
+  return bloques;
+}
+
+/** Semestre de 18 semanas en el que hoy cae en la semana 12, con los feriados del año y una semana de receso. */
+function crearCalendarioDev(hoy: string, creado: string): { periodos: Fila[]; dias: Fila[] } {
+  const inicio = sumarDias(lunesDe(hoy), -11 * 7);
+  const periodos: Fila[] = [{ id: uuid(9001), institucion_id: DEV_INSTITUCION_ID, nombre: 'Semestre de demostración', fecha_inicio: inicio, semanas: 18, created_at: creado }];
+
+  const dias: Fila[] = (FERIADOS_CHILE[Number(hoy.slice(0, 4))] ?? []).map((f, i) => ({
+    id: uuid(9100 + i),
+    institucion_id: DEV_INSTITUCION_ID,
+    fecha: f.fecha,
+    nombre: f.nombre,
+    tipo: 'feriado',
+    created_at: creado
+  }));
+
+  const recesoDesde = sumarDias(lunesDe(hoy), -6 * 7);
+  for (let i = 0; i < 5; i++) {
+    const fecha = sumarDias(recesoDesde, i);
+    if (!dias.some((d) => d['fecha'] === fecha)) {
+      dias.push({ id: uuid(9200 + i), institucion_id: DEV_INSTITUCION_ID, fecha, nombre: 'Semana de receso', tipo: 'receso', created_at: creado });
+    }
+  }
+  return { periodos, dias };
+}
+
+const TEMAS_DEV: Record<string, string[]> = {
+  Matemática: ['Funciones lineales', 'Sistemas de ecuaciones', 'Ecuación de la recta', 'Función cuadrática', 'Raíces y discriminante', 'Probabilidad condicional', 'Combinatoria', 'Repaso general'],
+  Lenguaje: ['Género narrativo', 'Análisis de cuentos', 'Texto argumentativo', 'Debate en clase', 'Lectura domiciliaria', 'Ensayo breve'],
+  Ciencias: ['Energía y trabajo', 'Laboratorio: circuitos', 'Ondas', 'Calor y temperatura']
+};
+
+/**
+ * Planificación de ejemplo: Matemática (en sus tres cursos), Lenguaje y Ciencias de 4to Medio A, con un tema por
+ * clase hasta dos semanas después de hoy y una evaluación cada seis clases. Lo que queda más lejos está sin planificar.
+ */
+function crearPlanificacionesDev(
+  bloques: Fila[],
+  asignaturas: Fila[],
+  hoy: string,
+  noLectivos: ReadonlyMap<string, unknown>,
+  desde: string,
+  creado: string
+): Fila[] {
+  const planes: Fila[] = [];
+  let n = 0;
+  for (const asignatura of asignaturas) {
+    const temas = TEMAS_DEV[asignatura['nombre'] as string];
+    const esDeEjemplo = asignatura['nombre'] === 'Matemática' || (asignatura['grupo_id'] === ID_GRUPO.a && !!temas);
+    if (!temas || !esDeEjemplo) continue;
+
+    const propios = bloques.filter((b) => b['fecha'] === null && b['asignatura_id'] === asignatura['id']);
+    const clases = ocurrencias(propios as never[], desde, sumarDias(hoy, 14), noLectivos) as unknown as { fecha: string }[];
+    const fechas = [...new Set(clases.map((c) => c.fecha))];
+    fechas.forEach((fecha, i) => {
+      const evaluacion = (i + 1) % 6 === 0;
+      planes.push({
+        id: uuid(9300 + ++n),
+        institucion_id: DEV_INSTITUCION_ID,
+        grupo_id: asignatura['grupo_id'],
+        asignatura_id: asignatura['id'],
+        fecha,
+        tipo: evaluacion ? 'evaluacion' : 'clase',
+        tema: evaluacion ? `Prueba ${(i + 1) / 6}` : temas[i % temas.length],
+        detalle: evaluacion ? 'Contenidos de las últimas seis clases. Se puede usar calculadora.' : null,
+        creado_por: asignatura['responsable_id'],
+        created_at: creado,
+        updated_at: creado
+      });
+    });
+  }
+  return planes;
 }
 
 export function crearBaseDeDatosDev(): BaseDeDatosDev {
@@ -73,6 +227,8 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
       sede_lng: -70.6700844,
       radio_proximidad_m: 300,
       radio_exacto_m: 40,
+      paleta: paletaDev(),
+      asistencia_minima: 70,
       created_at: creado
     }
   ];
@@ -104,14 +260,18 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
     ? []
     : [
     crearAsignatura(3001, ID_GRUPO.a, 'Matemática', uuid(2)),
-    crearAsignatura(3002, ID_GRUPO.a, 'Lenguaje', uuid(3)),
+    { ...crearAsignatura(3002, ID_GRUPO.a, 'Lenguaje', uuid(3)), asistencia_minima: 75 },
     crearAsignatura(3003, ID_GRUPO.a, 'Ciencias', uuid(4)),
     crearAsignatura(3004, ID_GRUPO.b, 'Historia', uuid(3)),
     crearAsignatura(3005, ID_GRUPO.b, 'Matemática', uuid(2)),
     crearAsignatura(3006, ID_GRUPO.b, 'Inglés', uuid(4)),
     crearAsignatura(3007, ID_GRUPO.c, 'Física', uuid(4)),
-    crearAsignatura(3008, ID_GRUPO.c, 'Química', uuid(2))
+    crearAsignatura(3008, ID_GRUPO.c, 'Química', uuid(2)),
+    crearAsignatura(3009, ID_GRUPO.c, 'Matemática', uuid(2))
   ];
+
+
+  const bloques_horario = crearHorarioDev(corporativa, grupos, asignaturas, creado);
 
   const base = { institucion_id: DEV_INSTITUCION_ID, activo: true, debe_cambiar_password: false, created_at: creado };
 
@@ -146,50 +306,60 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
     });
   });
 
-  // 10 sesiones ya terminadas por grupo (una cada 3 días) con asistencias variadas.
+  // Semestre de demostración (hoy cae en la semana 12 de 18), feriados y receso.
+  const hoy = momentoEnSantiago().fecha;
+  const { periodos, dias } = crearCalendarioDev(hoy, creado);
+  const noLectivos = mapaDeDiasNoLectivos(dias as { fecha: string }[]);
+
+  // Una sesión ya terminada por cada clase del horario desde el inicio del semestre hasta ayer, sin feriados.
+  // Cada alumno tiene su propio nivel de asistencia (el tercero de cada curso falta mucho), así se ven todos los estados.
   const sesiones: Fila[] = [];
   const asistencias: Fila[] = [];
   let contador = 5000;
+  const nivelPorPosicion = [0.93, 0.82, 0.6, 0.76];
+  const regulares = bloques_horario.filter((b) => b['fecha'] === null);
+  const aTiempo = (fecha: string, hora: string): number => new Date(`${fecha}T${String(hora).slice(0, 5)}:00-03:00`).getTime();
 
-  for (const grupo of grupos) {
+  for (const { fecha, bloque } of ocurrencias(regulares as never[], periodos[0]['fecha_inicio'], sumarDias(hoy, -1), noLectivos) as unknown as { fecha: string; bloque: Fila }[]) {
+    const grupo = grupos.find((g) => g['id'] === bloque['grupo_id'])!;
+    const asignatura = bloque['asignatura_id'] ? asignaturas.find((a) => a['id'] === bloque['asignatura_id'])! : null;
     const miembros = usuarios.filter((u) => u['rol'] === 'miembro' && u['grupo_id'] === grupo['id'] && u['activo']);
-    const delGrupo = asignaturas.filter((x) => x['grupo_id'] === grupo['id']);
-    for (let s = 1; s <= 12; s++) {
-      const asignatura = delGrupo.length ? delGrupo[s % delGrupo.length] : null;
-      const inicio = ahora - s * 2 * DIA - (s % 3) * 60 * MIN;
-      const sesionId = uuid(contador++);
-      sesiones.push({
-        id: sesionId,
+    const inicio = aTiempo(fecha, bloque['hora_inicio']);
+    const fin = aTiempo(fecha, bloque['hora_fin']);
+    const sesionId = uuid(contador++);
+    sesiones.push({
+      id: sesionId,
+      institucion_id: DEV_INSTITUCION_ID,
+      grupo_id: grupo['id'],
+      asignatura_id: asignatura ? asignatura['id'] : null,
+      creada_por: asignatura ? asignatura['responsable_id'] : grupo['responsable_id'],
+      inicio: iso(inicio),
+      expira_en: iso(fin),
+      cerrada_en: iso(fin),
+      tolerancia_min: 10,
+      qr_ttl_seg: 30
+    });
+
+    miembros.forEach((m, posicion) => {
+      const sesgo = asignatura ? ((Number(String(asignatura['id']).slice(-2)) % 5) - 2) * 0.03 : 0; // cada asignatura tiene su propio nivel
+      const r = azar();
+      if (r > nivelPorPosicion[posicion % nivelPorPosicion.length] + sesgo) return; // ausente
+      const tardanza = azar() < 0.15;
+      asistencias.push({
+        id: uuid(contador++),
         institucion_id: DEV_INSTITUCION_ID,
+        sesion_id: sesionId,
         grupo_id: grupo['id'],
         asignatura_id: asignatura ? asignatura['id'] : null,
-        creada_por: asignatura ? asignatura['responsable_id'] : grupo['responsable_id'],
-        inicio: iso(inicio),
-        expira_en: iso(inicio + 60 * MIN),
-        cerrada_en: iso(inicio + 60 * MIN),
-        tolerancia_min: 10,
-        qr_ttl_seg: 30
+        usuario_id: m['id'],
+        registrado_en: iso(inicio + (tardanza ? 14 : 2) * MIN),
+        estado: tardanza ? 'tardanza' : 'puntual',
+        origen: 'qr'
       });
-
-      for (const m of miembros) {
-        const sesgo = asignatura ? ((Number(String(asignatura['id']).slice(-2)) % 5) - 2) * 0.05 : 0; // cada asignatura tiene su propio nivel
-        const r = azar() + sesgo;
-        if (r > 0.82) continue; // ausente
-        const tardanza = r > 0.62;
-        asistencias.push({
-          id: uuid(contador++),
-          institucion_id: DEV_INSTITUCION_ID,
-          sesion_id: sesionId,
-          grupo_id: grupo['id'],
-          asignatura_id: asignatura ? asignatura['id'] : null,
-          usuario_id: m['id'],
-          registrado_en: iso(inicio + (tardanza ? 14 : 2) * MIN),
-          estado: tardanza ? 'tardanza' : 'puntual',
-          origen: 'qr'
-        });
-      }
-    }
+    });
   }
+
+  const planificaciones_clase = crearPlanificacionesDev(bloques_horario, asignaturas, hoy, noLectivos, periodos[0]['fecha_inicio'], creado);
 
   const haceDias = (n: number): string => iso(ahora - n * DIA);
   const solicitud = (
@@ -230,7 +400,7 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
         solicitud(5, 'asignatura', uuid(2), ID_GRUPO.a, 'Orientación', 'aprobada', 9)
       ];
 
-  return { instituciones, grupos, asignaturas, usuarios, sesiones_asistencia: sesiones, asistencias, solicitudes };
+  return { instituciones, grupos, asignaturas, bloques_horario, periodos_academicos: periodos, dias_no_lectivos: dias, planificaciones_clase, usuarios, sesiones_asistencia: sesiones, asistencias, solicitudes };
 }
 
 /** Equivalente en memoria de las vistas SQL de supabase/migrations/20261010_07_vistas_reportes.sql. */
@@ -312,6 +482,15 @@ export function calcularVista(nombre: string, db: BaseDeDatosDev): Fila[] {
  * Se enciende con `devRolFalso` en environment.development.ts o, solo en el navegador de desarrollo,
  * con `localStorage.setItem('devRolFalso', 'administrador')` (útil para previsualizar sin tocar el login real).
  */
+/** Paleta de la institución de demostración: se puede probar con localStorage.setItem('devPaleta', 'oceano'). */
+function paletaDev(): string {
+  try {
+    return localStorage.getItem('devPaleta') ?? 'lima';
+  } catch {
+    return 'lima';
+  }
+}
+
 export function rolFalsoActivo(): Rol | null {
   if (environment.production) return null;
   if (environment.devRolFalso) return environment.devRolFalso;

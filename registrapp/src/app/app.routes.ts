@@ -65,6 +65,18 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/grupos/grupos.component').then((m) => m.GruposComponent)
       },
       {
+        path: 'horarios',
+        loadComponent: () => import('./features/admin/horarios/horarios.component').then((m) => m.HorariosComponent)
+      },
+      {
+        path: 'calendario',
+        loadComponent: () => import('./features/admin/calendario/calendario.component').then((m) => m.CalendarioAcademicoAdminComponent)
+      },
+      {
+        path: 'planificacion',
+        loadComponent: () => import('./features/admin/planificacion/planificacion.component').then((m) => m.PlanificacionAdminComponent)
+      },
+      {
         path: 'usuarios',
         loadComponent: () => import('./features/admin/usuarios/usuarios.component').then((m) => m.UsuariosComponent)
       },
@@ -89,6 +101,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/responsable/panel/panel.component').then((m) => m.PanelComponent)
   },
   {
+    path: 'responsable/horario',
+    canActivate: [roleGuard],
+    data: { rol: 'responsable' },
+    loadComponent: () => import('./features/responsable/horario/horario.component').then((m) => m.HorarioResponsableComponent)
+  },
+  {
+    path: 'responsable/asistencia',
+    canActivate: [roleGuard],
+    data: { rol: 'responsable' },
+    loadComponent: () => import('./features/responsable/asistencia/asistencia.component').then((m) => m.AsistenciaResponsableComponent)
+  },
+  {
     path: 'responsable/solicitudes',
     canActivate: [roleGuard],
     data: { rol: 'responsable' },
@@ -110,6 +134,12 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     data: { rol: 'miembro' },
     loadComponent: () => import('./features/miembro/escanear/escanear.component').then((m) => m.EscanearComponent)
+  },
+  {
+    path: 'miembro/horario',
+    canActivate: [roleGuard],
+    data: { rol: 'miembro' },
+    loadComponent: () => import('./features/miembro/horario/horario.component').then((m) => m.HorarioMiembroComponent)
   },
   {
     path: 'miembro/historial',

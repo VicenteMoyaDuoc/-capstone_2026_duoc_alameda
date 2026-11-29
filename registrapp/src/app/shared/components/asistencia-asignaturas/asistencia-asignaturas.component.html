@@ -1,0 +1,61 @@
+<ul class="lista" [class.compacto]="compacto()">
+  @for (t of tarjetas(); track t.resumen.clave) {
+    @let r = t.resumen;
+    <li class="tarjeta" [attr.data-estado]="r.estado">
+      <header>
+        <h3>{{ r.nombre }}</h3>
+        <span class="m-pastilla" [class.tardanza]="r.estado === 'riesgo'" [class.ausente]="r.estado === 'bajo_minimo'" [class.neutra]="r.estado === 'sin_datos' || r.estado === 'sin_minimo'">
+          {{ t.mensaje.etiqueta }}
+        </span>
+      </header>
+
+      <div class="cifra">
+        <strong>{{ t.porcentajeTexto }}@if (r.porcentaje !== null) {<small>%</small>}</strong>
+        <span>
+          @if (r.realizadas > 0) {
+            Asististe a {{ r.asistidas }} de {{ r.realizadas }} {{ unidad(r.realizadas) }} realizadas
+          } @else {
+            Sin {{ unidad(2) }} realizadas
+          }
+        </span>
+      </div>
+
+      <div
+        class="medidor"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="r.porcentaje ?? 0"
+        [attr.aria-valuetext]="t.descripcion"
+        [attr.aria-label]="'Asistencia en ' + r.nombre"
+      >
+        <i [style.width.%]="r.porcentaje ?? 0"></i>
+        @if (r.minimo !== null) {
+          <b [style.left.%]="r.minimo" aria-hidden="true"></b>
+        }
+      </div>
+      @if (r.minimo !== null && !compacto()) {
+        <p class="leyenda">{{ palabraMinimo() }}: {{ r.minimo }} %</p>
+      }
+
+      @if (t.mensaje.detalle) {
+        <p class="mensaje">{{ t.mensaje.detalle }}</p>
+      }
+
+      @if (!compacto()) {
+        @if (r.restantes !== null && r.totalSemestre !== null) {
+          <p class="semestre">
+            @if (r.restantes === 0) {
+              Ya se hicieron todas las {{ unidad(2) }} del semestre ({{ r.totalSemestre }}).
+            } @else {
+              Te {{ r.restantes === 1 ? 'queda' : 'quedan' }} {{ r.restantes }} {{ unidad(r.restantes) }} en el semestre (de {{ r.totalSemestre }}).
+            }
+          </p>
+        }
+        @if (t.mensaje.nota) {
+          <p class="nota">{{ t.mensaje.nota }}</p>
+        }
+      }
+    </li>
+  }
+</ul>

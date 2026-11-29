@@ -8,6 +8,7 @@ import { MessageModule } from 'primeng/message';
 import { AuthService } from '../../../core/services/auth.service';
 import { hayTokenPendiente } from '../../../core/utils/asistir-pendiente';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
+import { PaletaService } from '../../../core/services/paleta.service';
 
 @Component({
   selector: 'app-login',
@@ -17,6 +18,7 @@ import { glosaDe } from '../../../core/errores/catalogo-errores';
   styleUrl: './login.component.scss'
 })
 export class LoginComponent {
+  readonly paleta = inject(PaletaService);
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

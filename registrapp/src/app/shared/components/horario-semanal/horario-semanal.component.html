@@ -1,0 +1,148 @@
+<div class="barra-semana">
+  <button type="button" class="paso" (click)="cambiarSemana(-1)" aria-label="Semana anterior">
+    <i class="pi pi-chevron-left" aria-hidden="true"></i>
+  </button>
+  <div class="semana-texto">
+    <strong>{{ etiquetaSemana() }}</strong>
+    <span>{{ rangoSemana() }}</span>
+    @if (!semanaActual()) {
+      <button type="button" class="volver-hoy" (click)="irAHoy()">Ir a esta semana</button>
+    }
+  </div>
+  <button type="button" class="paso" (click)="cambiarSemana(1)" aria-label="Semana siguiente">
+    <i class="pi pi-chevron-right" aria-hidden="true"></i>
+  </button>
+</div>
+
+@if (reposicionesFueraDeVista() > 0) {
+  <p class="aviso-reposiciones">
+    <i class="pi pi-info-circle" aria-hidden="true"></i>
+    {{ reposicionesFueraDeVista() === 1 ? 'Hay 1 reposición en otra semana.' : 'Hay ' + reposicionesFueraDeVista() + ' reposiciones en otras semanas.' }}
+  </p>
+}
+
+<!-- Grilla: pantallas anchas -->
+<div class="grilla" role="table" aria-label="Horario semanal" [style.--n-dias]="columnas().length">
+  <div class="grilla-cab" role="row">
+    <span class="esquina"></span>
+    @for (c of columnas(); track c.numero) {
+      <div class="cab-dia" role="columnheader" [class.hoy]="c.esHoy" [class.no-lectivo]="!!c.noLectivo">
+        <span>{{ c.corto }}</span>
+        <strong>{{ c.diaDelMes }}</strong>
+        @if (c.noLectivo) {
+          <em class="marca-feriado" [attr.title]="textoNoLectivo(c)">
+            <i class="pi pi-flag-fill" aria-hidden="true"></i>
+            <span class="texto-feriado">{{ c.noLectivo.nombre }}</span>
+          </em>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="grilla-cuerpo" role="rowgroup" [style.height.px]="alturaGrilla()">
+    <div class="eje-horas" aria-hidden="true">
+      @for (h of horas(); track h) {
+        <span [style.height.px]="pxPorHora">{{ h < 10 ? '0' + h : h }}:00</span>
+      }
+    </div>
+
+    @for (c of columnas(); track c.numero) {
+      <div class="columna" role="cell" [class.hoy]="c.esHoy" [class.no-lectivo]="!!c.noLectivo" [style.--px-hora.px]="pxPorHora">
+        @for (b of c.bloques; track b.id) {
+          @let p = posicionar(b);
+          <button
+            type="button"
+            class="bloque"
+            [class.actual]="b.id === actualId()"
+            [class.reposicion]="esReposicion(b)"
+            [class.solo-lectura]="!editable()"
+            [style.top.px]="p.arriba"
+            [style.height.px]="p.alto"
+            [attr.aria-label]="etiquetaBloque(b)"
+            [disabled]="!editable()"
+            (click)="alElegir(b)"
+          >
+            <strong>{{ titulo(b) }}</strong>
+            <span class="hora-bloque">{{ rangoTexto(b) }}</span>
+            @if (detalle(b)) {
+              <span class="detalle">{{ detalle(b) }}</span>
+            }
+            @if (esReposicion(b)) {
+              <em class="marca-repo">Reposición</em>
+            }
+          </button>
+        }
+        @if (editable()) {
+          <button type="button" class="agregar-columna" (click)="alAgregar(c.numero)" [attr.aria-label]="'Agregar bloque el ' + c.largo">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    }
+
+    @if (lineaAhora() !== null) {
+      <div class="linea-ahora" aria-hidden="true" [style.top.px]="lineaAhora()"></div>
+    }
+  </div>
+</div>
+
+<!-- Agenda: pantallas angostas -->
+<div class="agenda">
+  @for (c of columnas(); track c.numero) {
+    <section class="dia-agenda" [class.hoy]="c.esHoy">
+      <header>
+        <h3>
+          {{ c.largo }}
+          <small>{{ c.diaDelMes }}</small>
+        </h3>
+        @if (c.esHoy) {
+          <span class="etiqueta-hoy">Hoy</span>
+        }
+        @if (c.noLectivo) {
+          <span class="etiqueta-feriado"><i class="pi pi-flag-fill" aria-hidden="true"></i> {{ textoNoLectivo(c) }}</span>
+        }
+        @if (editable()) {
+          <button type="button" class="agregar-agenda" (click)="alAgregar(c.numero)" [attr.aria-label]="'Agregar bloque el ' + c.largo">
+            <i class="pi pi-plus" aria-hidden="true"></i>
+          </button>
+        }
+      </header>
+
+      @if (c.bloques.length === 0) {
+        <p class="libre">{{ c.noLectivo ? 'Sin clases: ' + c.noLectivo.nombre : 'Sin clases' }}</p>
+      } @else {
+        <ul>
+          @for (b of c.bloques; track b.id) {
+            <li>
+              <button
+                type="button"
+                class="fila-bloque"
+                [class.actual]="b.id === actualId()"
+                [class.reposicion]="esReposicion(b)"
+                [disabled]="!editable()"
+                [attr.aria-label]="etiquetaBloque(b)"
+                (click)="alElegir(b)"
+              >
+                <span class="horas-fila">
+                  <b>{{ hora(b.hora_inicio) }}</b>
+                  <i>{{ hora(b.hora_fin) }}</i>
+                </span>
+                <span class="cuerpo-fila">
+                  <strong>{{ titulo(b) }}</strong>
+                  @if (detalle(b)) {
+                    <span class="detalle">{{ detalle(b) }}</span>
+                  }
+                </span>
+                @if (b.id === actualId()) {
+                  <span class="etiqueta-ahora">Ahora</span>
+                } @else if (esReposicion(b)) {
+                  <span class="marca-repo">Reposición</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

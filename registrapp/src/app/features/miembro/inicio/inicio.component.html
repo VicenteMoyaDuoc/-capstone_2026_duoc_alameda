@@ -8,10 +8,14 @@
     </p>
   </div>
 
+  @if (!cargando()) {
+    <app-clase-ahora [bloques]="bloques()" [sesion]="sesionAbierta()" />
+  }
+
   <section class="m-tarjeta asistencia">
     <header class="m-tarjeta-cab">
       <h2>Tu asistencia</h2>
-      <span>Meta {{ meta }}%</span>
+      <a routerLink="/miembro/historial">Ver detalle</a>
     </header>
 
     @if (cargando()) {
@@ -31,7 +35,6 @@
 
         <div class="medidor" aria-hidden="true">
           <i [attr.data-nivel]="nivel()" [style.width.%]="metricas().porcentajeAsistencia"></i>
-          <b [style.left.%]="meta"></b>
         </div>
 
         <ul class="conteos">
@@ -42,6 +45,14 @@
       </div>
     }
   </section>
+
+  @if (atencion().length > 0) {
+    <section class="atencion" aria-labelledby="titulo-atencion">
+      <h2 id="titulo-atencion">Requiere tu atención</h2>
+      <app-asistencia-asignaturas [resumenes]="atencion()" [compacto]="true" />
+      <a class="ver-todas" routerLink="/miembro/historial">Ver todas las {{ terminologia.esEducativa() ? 'asignaturas' : 'jornadas' }}</a>
+    </section>
+  }
 
   <section class="m-tarjeta">
     <header class="m-tarjeta-cab">

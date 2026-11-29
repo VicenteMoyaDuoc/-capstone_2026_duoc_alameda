@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tarjeta {
+  padding: 14px 16px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+  border-radius: var(--rp-radius-md);
+
+  // El estado se cuenta con texto (la insignia); el borde izquierdo solo lo refuerza.
+  &[data-estado='riesgo'] {
+    border-left: 4px solid #fab219;
+  }
+
+  &[data-estado='bajo_minimo'] {
+    border-left: 4px solid #d03b3b;
+  }
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.neutra {
+  background: var(--rp-sunken-2);
+  color: var(--rp-text-muted);
+}
+
+.cifra {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 8px;
+
+  strong {
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+
+    small {
+      font-size: 16px;
+      margin-left: 1px;
+    }
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.medidor {
+  position: relative;
+  height: 8px;
+  margin-top: 12px;
+  background: var(--rp-track);
+
+  i {
+    display: block;
+    height: 100%;
+    background: #0ca30c;
+  }
+
+  // marca del mínimo exigido
+  b {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--rp-text);
+  }
+}
+
+[data-estado='riesgo'] .medidor i {
+  background: #fab219;
+}
+
+[data-estado='bajo_minimo'] .medidor i {
+  background: #d03b3b;
+}
+
+[data-estado='sin_datos'] .medidor i,
+[data-estado='sin_minimo'] .medidor i {
+  background: #b9bbb1;
+}
+
+.leyenda {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--rp-text-muted);
+}
+
+.mensaje {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.semestre {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--rp-text-muted);
+}
+
+.nota {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  background: var(--rp-sunken);
+  color: var(--rp-text-muted);
+}
+
+// Versión corta (pantalla de inicio)
+.compacto .tarjeta {
+  padding: 10px 14px;
+
+  .cifra strong {
+    font-size: 22px;
+  }
+
+  .medidor {
+    margin-top: 8px;
+  }
+
+  .mensaje {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+}

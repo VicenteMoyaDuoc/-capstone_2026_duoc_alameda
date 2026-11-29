@@ -1,0 +1,73 @@
+<div class="bajo-minimo">
+  <p class="nota">
+    Esta vista mide la asistencia de todo el semestre vigente, sin importar el rango de fechas de arriba.
+    {{ palabraMinimo() }} y faltas que quedan se calculan con el horario y los días sin clases.
+  </p>
+
+  @if (!grupoId()) {
+    <p class="vacio-vista">Elige {{ terminologia.esEducativa() ? 'un curso' : 'un departamento' }} en los filtros para ver quién está bajo el {{ palabraMinimo().toLowerCase() }}.</p>
+  } @else if (cargando()) {
+    <p class="cargando">Cargando…</p>
+  } @else {
+    @if (error()) {
+      <p-message severity="error" [text]="error()!" />
+    }
+
+    @if (resultado().length === 0 && !error()) {
+      <p class="vacio-vista">Todavía no hay {{ terminologia.sesiones().toLowerCase() }} terminadas con asistencia en este semestre.</p>
+    } @else {
+      <label class="ver-todos">
+        <input type="checkbox" [checked]="verTodos()" (change)="verTodos.set($any($event.target).checked)" />
+        Mostrar también a quienes van bien
+      </label>
+
+      @for (b of bloquesVisibles(); track b.clave) {
+        <section class="panel-vista">
+          <header class="cabecera">
+            <h3>{{ b.nombre }}</h3>
+            <span class="datos">
+              @if (b.minimo !== null) {
+                {{ palabraMinimo() }}: {{ b.minimo }} %
+              } @else {
+                Sin {{ palabraMinimo().toLowerCase() }} exigido
+              }
+              @if (b.totalSemestre !== null) {
+                · {{ b.realizadas }} de {{ b.totalSemestre }} {{ terminologia.sesiones().toLowerCase() }} realizadas
+              }
+            </span>
+          </header>
+          <p class="frase" role="status">{{ b.frase }}</p>
+
+          @if (b.alumnos.length === 0) {
+            <p class="vacio-vista">
+              {{ b.alDia > 0 ? 'Todos los ' + terminologia.miembros().toLowerCase() + ' van bien (' + b.alDia + ').' : 'Sin registros.' }}
+            </p>
+          } @else {
+            <p-table [value]="b.alumnos" [paginator]="b.alumnos.length > 10" [rows]="10" styleClass="p-datatable-sm">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th>{{ terminologia.miembro() }}</th>
+                  <th class="num">% asistencia</th>
+                  <th class="num">Asistió</th>
+                  <th class="num">Faltas</th>
+                  <th>Faltas que le quedan</th>
+                  <th>Estado</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-fila>
+                <tr>
+                  <td>{{ fila.nombreCompleto }}</td>
+                  <td class="num">{{ porcentaje(fila) }}{{ fila.resumen.porcentaje !== null ? ' %' : '' }}</td>
+                  <td class="num">{{ fila.resumen.asistidas }} de {{ fila.resumen.realizadas }}</td>
+                  <td class="num">{{ fila.resumen.ausencias }}</td>
+                  <td>{{ faltas(fila) }}</td>
+                  <td><span class="estado-badge" [class]="'estado-badge ' + claseEstado(fila)">{{ etiqueta(fila) }}</span></td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </section>
+      }
+    }
+  }
+</div>

@@ -1,0 +1,161 @@
+.encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 16px;
+
+  > div {
+    min-width: 0;
+  }
+
+  > button,
+  .acciones-cabecera {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .acciones-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .subtitulo {
+    max-width: 62ch;
+    margin: 6px 0 0;
+    color: var(--rp-text-muted);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.vistas {
+  display: inline-flex;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+
+  button {
+    padding: 9px 16px;
+    border: 0;
+    background: transparent;
+    color: var(--rp-text-muted);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--rp-border);
+    }
+
+    &:hover:not(.activa) {
+      background: var(--rp-sunken-2);
+    }
+
+    &.activa {
+      background: var(--rp-ink);
+      color: var(--rp-accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--rp-accent-strong);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.selector {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+
+  label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--rp-text-muted);
+  }
+
+  ::ng-deep .p-select {
+    width: 100%;
+  }
+}
+
+.cargando,
+.sin-bloques {
+  color: var(--rp-text-muted);
+  font-size: 14px;
+}
+
+.sin-bloques {
+  margin: 12px 0 0;
+}
+
+.form-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--rp-text-muted);
+  }
+
+  .opcional {
+    font-weight: 400;
+  }
+
+  input,
+  ::ng-deep .p-select {
+    width: 100%;
+  }
+}
+
+.fila-horas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.acciones-dialogo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+
+  button[type='submit'] {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .encabezado {
+    flex-direction: column;
+  }
+
+  .selector {
+    width: 100%;
+  }
+}

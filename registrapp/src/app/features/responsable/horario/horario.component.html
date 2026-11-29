@@ -1,0 +1,132 @@
+<app-marco-movil [pestanas]="pestanas()">
+  <div saludo>
+    <p class="hola">Hola, {{ primerNombre }}</p>
+    <h1>Mi horario</h1>
+    <p class="bajada">Tu calendario de {{ terminologia.sesiones().toLowerCase() }} y lo que planificas en cada una. Si repones una {{ terminologia.sesion().toLowerCase() }} fuera de tu horario, prográmala aquí.</p>
+  </div>
+
+  @if (cargando()) {
+    <p class="cargando">Cargando…</p>
+  } @else {
+    @if (error()) {
+      <p-message severity="error" [text]="error()!" />
+    }
+
+    <div class="secciones" role="radiogroup" aria-label="Qué quieres ver">
+      <button type="button" role="radio" [attr.aria-checked]="seccion() === 'calendario'" [class.activa]="seccion() === 'calendario'" (click)="seccion.set('calendario')">
+        <i class="pi pi-calendar" aria-hidden="true"></i> Calendario
+      </button>
+      <button type="button" role="radio" [attr.aria-checked]="seccion() === 'planificacion'" [class.activa]="seccion() === 'planificacion'" (click)="seccion.set('planificacion')">
+        <i class="pi pi-book" aria-hidden="true"></i> Planificación
+      </button>
+    </div>
+
+    @if (seccion() === 'planificacion') {
+      <app-planificacion-clases />
+    } @else {
+
+    <section class="m-tarjeta ahora-card" [class.en-curso]="!!estado().actual">
+      @if (estado().actual) {
+        @let actual = estado().actual!;
+        <p class="etiqueta">Ahora te toca</p>
+        <strong class="titulo">{{ titulo(actual) }}</strong>
+        <span class="rango">{{ rango(actual) }}</span>
+        <a class="boton-tomar" routerLink="/responsable" [queryParams]="opcionActual() ? { clase: opcionActual()!.id } : null">
+          <i class="pi pi-qrcode" aria-hidden="true"></i>
+          Tomar asistencia
+        </a>
+      } @else if (estado().siguiente) {
+        @let siguiente = estado().siguiente!;
+        <p class="etiqueta">Ahora no tienes {{ terminologia.sesion().toLowerCase() }}</p>
+        <strong class="titulo">Próxima: {{ cuandoSiguiente() }}</strong>
+        <span class="rango">{{ titulo(siguiente.bloque) }} · {{ rango(siguiente.bloque) }}</span>
+        <a class="enlace-libre" routerLink="/responsable">¿Vas a reponer una {{ terminologia.sesion().toLowerCase() }}? Toma asistencia de la que elijas</a>
+      } @else {
+        <p class="etiqueta">Sin {{ terminologia.sesiones().toLowerCase() }} en tu horario</p>
+        <span class="rango">El administrador aún no te asigna bloques. Puedes tomar asistencia igual desde Clases.</span>
+      }
+    </section>
+
+    <section class="m-tarjeta">
+      <header class="m-tarjeta-cab">
+        <h2>Reposiciones programadas</h2>
+        <button type="button" class="nueva" (click)="abrirFormulario()" [disabled]="opcionesReposicion().length === 0">
+          <i class="pi pi-plus" aria-hidden="true"></i> Programar
+        </button>
+      </header>
+
+      @if (mostrarFormulario()) {
+        <form class="formulario" (ngSubmit)="programar()">
+          <div class="campo">
+            <span class="rotulo">¿Qué {{ terminologia.esEducativa() ? 'asignatura' : 'departamento' }} vas a reponer?</span>
+            <app-selector-clase
+              [opciones]="opcionesReposicionSelector()"
+              [(seleccion)]="opcionElegida"
+              [etiquetaGrupo]="terminologia.esEducativa() ? 'Curso' : terminologia.grupo()"
+              [placeholderGrupo]="terminologia.esEducativa() ? 'Elige el curso' : 'Elige el departamento'"
+              idBase="repo-clase"
+            />
+          </div>
+
+          <div class="campo">
+            <label for="repo-fecha">Día</label>
+            <input pInputText id="repo-fecha" type="date" [min]="hoy" [ngModel]="fecha()" (ngModelChange)="fecha.set($event)" [ngModelOptions]="{ standalone: true }" />
+          </div>
+
+          <div class="fila-horas">
+            <div class="campo">
+              <label for="repo-inicio">Inicio</label>
+              <input pInputText id="repo-inicio" type="time" step="300" [ngModel]="horaInicio()" (ngModelChange)="alCambiarInicio($event)" [ngModelOptions]="{ standalone: true }" />
+            </div>
+            <div class="campo">
+              <label for="repo-fin">Término</label>
+              <input pInputText id="repo-fin" type="time" step="300" [ngModel]="horaFin()" (ngModelChange)="horaFin.set($event)" [ngModelOptions]="{ standalone: true }" />
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="repo-sala">Sala <span class="opcional">(opcional)</span></label>
+            <input pInputText id="repo-sala" maxlength="40" placeholder="Ej: 201" [ngModel]="sala()" (ngModelChange)="sala.set($event)" [ngModelOptions]="{ standalone: true }" />
+          </div>
+
+          @if (errorFormulario()) {
+            <p-message severity="error" [text]="errorFormulario()!" />
+          }
+
+          <div class="acciones">
+            <p-button type="button" label="Cancelar" severity="secondary" [outlined]="true" (onClick)="cerrarFormulario()" />
+            <p-button type="submit" label="Programar reposición" [loading]="guardando()" />
+          </div>
+        </form>
+      }
+
+      @if (reposiciones().length === 0 && !mostrarFormulario()) {
+        <p class="vacio">No tienes reposiciones programadas.</p>
+      } @else {
+        <ul class="lista-repos">
+          @for (r of reposiciones(); track r.id) {
+            <li>
+              <div class="info">
+                <strong>{{ fechaCorta(r.fecha!) }} · {{ rango(r) }}</strong>
+                <span>{{ titulo(r) }}</span>
+              </div>
+              <button type="button" class="quitar" (click)="confirmarQuitar(r)" [attr.aria-label]="'Quitar la reposición del ' + fechaCorta(r.fecha!)">
+                <i class="pi pi-trash" aria-hidden="true"></i>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <app-calendario-horario
+      [bloques]="bloques()"
+      [diasNoLectivos]="contexto().diasNoLectivos"
+      [periodo]="periodo()"
+      [planificaciones]="contexto().planificaciones"
+      [mostrarCurso]="true"
+      [nombreSinAsignatura]="terminologia.sesion()"
+    />
+    }
+  }
+</app-marco-movil>

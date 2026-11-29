@@ -1,0 +1,207 @@
+<p-dialog
+  header="Carga masiva de horarios"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '760px', maxWidth: '96vw' }"
+  (onShow)="alAbrir()"
+>
+  <div class="carga">
+    @if (resultado(); as r) {
+      <p-message severity="success" [text]="r.clases + (r.clases === 1 ? ' clase cargada.' : ' clases cargadas.')" />
+      <ul class="logros">
+        @if (r.borradas > 0) {
+          <li>Se reemplazó el horario anterior ({{ r.borradas }} {{ r.borradas === 1 ? 'clase' : 'clases' }}).</li>
+        }
+        @if (r.asignaturasCreadas > 0) {
+          <li>{{ r.asignaturasCreadas }} {{ r.asignaturasCreadas === 1 ? 'asignatura nueva creada' : 'asignaturas nuevas creadas' }}.</li>
+        }
+        @if (r.profesoresCambiados > 0) {
+          <li>{{ r.profesoresCambiados }} {{ r.profesoresCambiados === 1 ? 'asignatura cambió' : 'asignaturas cambiaron' }} de profesor.</li>
+        }
+        <li>Ya se ve en el calendario de cada profesor y de cada {{ nombreGrupo() }}.</li>
+      </ul>
+      <div class="acciones">
+        <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-upload" (click)="resultado.set(null)">Cargar otro archivo</button>
+        <button pButton type="button" (click)="cerrar()">Listo</button>
+      </div>
+    } @else {
+      <p class="intro">
+        Arma el horario de todos con un solo archivo: <strong>una fila por cada clase de la semana</strong>, de todos los
+        {{ esEducativa() ? 'profesores' : 'jefes de área' }}. Sirve igual para el primer semestre que para cambiar el horario del siguiente.
+      </p>
+
+      <section class="pasos" aria-label="Pasos">
+        <div class="paso">
+          <span class="num" aria-hidden="true">1</span>
+          <div>
+            <strong>Descarga la plantilla</strong>
+            <span>Tiene las columnas y una hoja con los nombres exactos de {{ esEducativa() ? 'tus cursos y profesores' : 'tus departamentos' }}.</span>
+            <div class="botones">
+              <button pButton type="button" icon="pi pi-download" severity="secondary" [outlined]="true" size="small" (click)="descargarPlantilla()" [disabled]="preparando()">
+                Plantilla de Excel
+              </button>
+              @if (hayHorarioActual) {
+                <button pButton type="button" icon="pi pi-file-export" severity="secondary" [text]="true" size="small" (click)="descargarActual()" [disabled]="preparando()">
+                  Descargar el horario actual
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="paso">
+          <span class="num" aria-hidden="true">2</span>
+          <div>
+            <strong>Completa una fila por clase</strong>
+            <div class="columnas">
+              <code>{{ esEducativa() ? 'curso' : 'departamento' }}</code>
+              @if (esEducativa()) {
+                <code>asignatura</code>
+              }
+              <code>profesor</code>
+              <code>dia</code>
+              <code>hora_inicio</code>
+              <code>hora_fin</code>
+              <code>sala</code>
+            </div>
+            <span>
+              @if (esEducativa()) {
+                El <em>profesor</em> es su correo; basta escribirlo una vez por asignatura. Si la asignatura no existe en el curso, se crea. Si
+                ya existe con otro profesor, pasa al del archivo.
+              } @else {
+                El <em>profesor</em> (jefe de área) es opcional: si lo escribes, debe ser el del departamento.
+              }
+              La <em>sala</em> es opcional.
+            </span>
+          </div>
+        </div>
+
+        <div class="paso">
+          <span class="num" aria-hidden="true">3</span>
+          <div>
+            <strong>Sube el archivo</strong>
+            <span>Excel (.xlsx) o CSV. Se revisa completo antes de guardar nada.</span>
+            <div class="botones">
+              <label class="boton-archivo" [class.desactivado]="preparando()">
+                <i class="pi pi-file" aria-hidden="true"></i>
+                {{ nombreArchivo() ? 'Elegir otro archivo' : 'Elegir archivo' }}
+                <input type="file" accept=".xlsx,.xls,.csv" (change)="alElegirArchivo($event)" [disabled]="preparando()" hidden />
+              </label>
+              @if (nombreArchivo()) {
+                <span class="archivo"><i class="pi pi-check-circle" aria-hidden="true"></i> {{ nombreArchivo() }}</span>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      @if (errorPreparacion()) {
+        <p-message severity="error" [text]="errorPreparacion()!" />
+      }
+      @if (errorArchivo()) {
+        <p-message severity="error" [text]="errorArchivo()!" />
+      }
+
+      @if (lectura(); as l) {
+        <fieldset class="modos">
+          <legend>¿Qué hacemos con el horario que ya hay?</legend>
+          <label class="modo" [class.activo]="modo() === 'agregar'">
+            <input type="radio" name="modo-carga" [checked]="modo() === 'agregar'" (change)="cambiarModo('agregar')" />
+            <span>
+              <strong>Agregar a lo que ya hay</strong>
+              <small>Las clases que ya estén cargadas se dejan como están. Sirve para sumar profesores o cursos.</small>
+            </span>
+          </label>
+          <label class="modo" [class.activo]="modo() === 'reemplazar'">
+            <input type="radio" name="modo-carga" [checked]="modo() === 'reemplazar'" (change)="cambiarModo('reemplazar')" />
+            <span>
+              <strong>Reemplazar todo el horario</strong>
+              <small>Para empezar un semestre nuevo: borra las {{ semanalesActuales() }} clases semanales de hoy y deja solo las del archivo.</small>
+            </span>
+          </label>
+        </fieldset>
+
+        <section class="resumen" aria-live="polite">
+          <div class="cifras">
+            <div>
+              <strong>{{ resumen().clases }}</strong>
+              <span>{{ resumen().clases === 1 ? 'clase lista' : 'clases listas' }}</span>
+            </div>
+            @if (resumen().yaExistentes > 0) {
+              <div>
+                <strong>{{ resumen().yaExistentes }}</strong>
+                <span>ya estaban cargadas</span>
+              </div>
+            }
+            @if (resumen().asignaturasNuevas > 0) {
+              <div>
+                <strong>{{ resumen().asignaturasNuevas }}</strong>
+                <span>{{ resumen().asignaturasNuevas === 1 ? 'asignatura nueva' : 'asignaturas nuevas' }}</span>
+              </div>
+            }
+            @if (resumen().cambiosDeProfesor > 0) {
+              <div class="aviso">
+                <strong>{{ resumen().cambiosDeProfesor }}</strong>
+                <span>{{ resumen().cambiosDeProfesor === 1 ? 'cambia de profesor' : 'cambian de profesor' }}</span>
+              </div>
+            }
+            @if (l.errores.length > 0) {
+              <div class="problema">
+                <strong>{{ l.errores.length }}</strong>
+                <span>{{ l.errores.length === 1 ? 'fila con problemas' : 'filas con problemas' }}</span>
+              </div>
+            }
+          </div>
+
+          @if (resumen().porProfesor.length > 0) {
+            <ul class="por-profesor" aria-label="Clases por profesor">
+              @for (p of resumen().porProfesor; track p.nombre) {
+                <li>
+                  <span class="nombre">{{ p.nombre }}</span>
+                  <span class="detalle">{{ p.clases }} {{ p.clases === 1 ? 'clase' : 'clases' }} · {{ p.cursos }} {{ p.cursos === 1 ? nombreGrupo() : nombreGrupo() === 'curso' ? 'cursos' : 'departamentos' }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (l.errores.length > 0) {
+          <p-message
+            severity="warn"
+            [text]="
+              modo() === 'reemplazar'
+                ? 'Corrige estas filas en el archivo y vuelve a subirlo: al reemplazar el horario no se carga a medias.'
+                : 'Estas filas no se van a cargar. Puedes cargar las demás y corregir estas después.'
+            "
+          />
+          <ul class="errores" aria-label="Filas con problemas">
+            @for (e of l.errores; track $index) {
+              <li>
+                @if (e.fila !== null) {
+                  <strong>Fila {{ e.fila }}:</strong>
+                }
+                {{ e.mensaje }}
+              </li>
+            }
+          </ul>
+        }
+
+        @if (errorCarga()) {
+          <p-message severity="error" [text]="errorCarga()!" />
+        }
+
+        <div class="acciones">
+          @if (modo() === 'reemplazar') {
+            <button pButton type="button" icon="pi pi-refresh" severity="danger" [loading]="cargando()" [disabled]="!puedeCargar()" (click)="confirmarCarga()">
+              {{ textoBoton() }}
+            </button>
+          } @else {
+            <button pButton type="button" icon="pi pi-check" [loading]="cargando()" [disabled]="!puedeCargar()" (click)="confirmarCarga()">
+              {{ textoBoton() }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+</p-dialog>

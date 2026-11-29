@@ -1,0 +1,16 @@
+<div class="encabezado">
+  <div>
+    <h1>Planificación</h1>
+    <p class="subtitulo">
+      @if (terminologia.esEducativa()) {
+        Define qué se va a hacer en cada clase del semestre: el tema, una actividad o una evaluación. Los profesores completan la de sus asignaturas
+        y los alumnos la ven en su calendario. Los feriados y recesos del calendario académico no cuentan como clase.
+      } @else {
+        Define qué se va a hacer en cada jornada del semestre. Los jefes de área completan la de sus departamentos y los empleados la ven en su
+        calendario. Los feriados y recesos del calendario académico no cuentan como jornada.
+      }
+    </p>
+  </div>
+</div>
+
+<app-planificacion-clases />

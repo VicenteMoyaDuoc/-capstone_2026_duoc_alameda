@@ -1227,3 +1227,509 @@ end $$;
 alter table public.asistencias
   add column if not exists geo_distancia_m  real,
   add column if not exists geo_precision_m  real;
+
+
+-- ════════════════════════ migrations/20261126_13_paleta_institucion.sql ════════════════════════
+
+-- Migración 13 — Paleta de color por institución.
+--
+-- Cada institución elige los colores de la plataforma (Institución > Apariencia) y todos sus
+-- usuarios la ven. Las paletas se definen en el frontend (src/_paletas.scss); aquí solo se guarda
+-- el identificador. Para agregar una paleta nueva hay que ampliar este CHECK en una migración nueva.
+--
+-- Las políticas RLS existentes de instituciones ya cubren la columna: cualquier usuario de la
+-- institución la lee (instituciones_select) y solo su administrador la modifica (instituciones_update_admin).
+
+alter table public.instituciones
+  add column if not exists paleta text not null default 'lima';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'instituciones_paleta_chk') then
+    alter table public.instituciones
+      add constraint instituciones_paleta_chk
+      check (paleta in ('lima', 'oceano', 'bosque', 'atardecer', 'violeta', 'grafito'));
+  end if;
+end $$;
+
+
+-- ════════════════════════ migrations/20261127_14_horarios.sql ════════════════════════
+
+-- Migración 14 — Horarios.
+--
+-- Una plantilla semanal de bloques (qué asignatura se dicta, en qué curso, qué día y a qué hora) que
+-- comparten el responsable (profesor o jefe de área) y los miembros (alumnos o empleados).
+--
+--   · Bloque regular   : se repite cada semana (fecha is null, dia_semana 1 = lunes … 7 = domingo).
+--   · Reposición       : bloque de un solo día (fecha con valor). Sirve para recuperar una clase que no
+--                        se dictó en su horario; el responsable puede programarla por su cuenta.
+--
+-- En instituciones educativas cada bloque apunta a una asignatura de un curso. En las corporativas no hay
+-- asignaturas: asignatura_id queda null y el bloque es la jornada del departamento (su jefe de área).
+-- El responsable de un bloque no se guarda: sale de la asignatura (o del departamento), así que si el
+-- administrador cambia de profesor a una asignatura, el horario sigue al nuevo profesor.
+--
+-- Tomar asistencia NO depende del horario: el responsable puede abrir una sesión de cualquiera de sus
+-- asignaturas en cualquier momento (p. ej. una reposición). El horario solo sugiere la clase que toca.
+
+create table public.bloques_horario (
+  id              uuid primary key default gen_random_uuid(),
+  institucion_id  uuid not null references public.instituciones(id) on delete cascade,
+  grupo_id        uuid not null references public.grupos(id) on delete cascade,
+  asignatura_id   uuid references public.asignaturas(id) on delete cascade,
+  dia_semana      smallint not null check (dia_semana between 1 and 7),
+  hora_inicio     time not null,
+  hora_fin        time not null,
+  sala            text,
+  fecha           date,
+  creado_por      uuid references public.usuarios(id) on delete set null,
+  created_at      timestamptz not null default now(),
+  constraint bloques_horas_validas check (hora_fin > hora_inicio),
+  constraint bloques_sala_larga check (sala is null or char_length(sala) <= 40),
+  -- una reposición cae en un día concreto: el día de la semana tiene que coincidir con su fecha
+  constraint bloques_fecha_coincide_dia check (fecha is null or dia_semana = extract(isodow from fecha))
+);
+
+create index idx_bloques_institucion on public.bloques_horario (institucion_id);
+create index idx_bloques_grupo       on public.bloques_horario (grupo_id, dia_semana, hora_inicio);
+create index idx_bloques_asignatura  on public.bloques_horario (asignatura_id);
+
+-- ───────────────────────── integridad ─────────────────────────
+-- · la asignatura pertenece al curso y a la institución del bloque;
+-- · el curso no puede tener dos bloques a la vez;
+-- · una misma persona no puede estar en dos bloques a la vez.
+
+create or replace function public.validar_bloque_horario()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_grupo_inst   uuid;
+  v_asig_grupo   uuid;
+  v_asig_inst    uuid;
+  v_responsable  uuid;
+begin
+  select institucion_id into v_grupo_inst from public.grupos where id = new.grupo_id;
+  if v_grupo_inst is null or v_grupo_inst <> new.institucion_id then
+    raise exception 'El curso no pertenece a esta institución.' using errcode = '23514';
+  end if;
+
+  if new.asignatura_id is not null then
+    select grupo_id, institucion_id, responsable_id
+      into v_asig_grupo, v_asig_inst, v_responsable
+      from public.asignaturas where id = new.asignatura_id;
+    if v_asig_grupo is null or v_asig_grupo <> new.grupo_id or v_asig_inst <> new.institucion_id then
+      raise exception 'La asignatura no pertenece a ese curso.' using errcode = '23514';
+    end if;
+  else
+    select responsable_id into v_responsable from public.grupos where id = new.grupo_id;
+  end if;
+
+  -- El curso no puede estar en dos clases a la vez (un bloque regular choca con otro regular del mismo día
+  -- y con una reposición de esa fecha; dos reposiciones chocan si son de la misma fecha).
+  if exists (
+    select 1 from public.bloques_horario b
+    where b.id <> new.id
+      and b.grupo_id = new.grupo_id
+      and b.dia_semana = new.dia_semana
+      and (b.fecha is null or new.fecha is null or b.fecha = new.fecha)
+      and b.hora_inicio < new.hora_fin and new.hora_inicio < b.hora_fin
+  ) then
+    raise exception 'El curso ya tiene otra clase en ese horario.' using errcode = '23514';
+  end if;
+
+  -- La misma persona no puede estar en dos clases a la vez, ni siquiera en cursos distintos.
+  if v_responsable is not null and exists (
+    select 1 from public.bloques_horario b
+    left join public.asignaturas a on a.id = b.asignatura_id
+    left join public.grupos g on g.id = b.grupo_id
+    where b.id <> new.id
+      and b.institucion_id = new.institucion_id
+      and coalesce(a.responsable_id, g.responsable_id) = v_responsable
+      and b.dia_semana = new.dia_semana
+      and (b.fecha is null or new.fecha is null or b.fecha = new.fecha)
+      and b.hora_inicio < new.hora_fin and new.hora_inicio < b.hora_fin
+  ) then
+    raise exception 'El responsable ya tiene otra clase en ese horario.' using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validar_bloque_horario on public.bloques_horario;
+
+create trigger trg_validar_bloque_horario
+  before insert or update on public.bloques_horario
+  for each row
+  execute function public.validar_bloque_horario();
+
+-- ───────────────────────── función helper: ¿el bloque es mío? ─────────────────────────
+
+create or replace function app.soy_responsable_de_bloque(p_grupo uuid, p_asignatura uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when p_asignatura is not null then app.soy_responsable_de_asignatura(p_asignatura)
+    else app.soy_responsable_de(p_grupo)
+  end
+$$;
+
+revoke all on function app.soy_responsable_de_bloque(uuid, uuid) from public, anon;
+grant execute on function app.soy_responsable_de_bloque(uuid, uuid) to authenticated;
+
+-- ───────────────────────── RLS ─────────────────────────
+-- Lee: el administrador (todo), cada responsable (sus bloques) y los miembros del curso.
+-- Escribe: el administrador arma la plantilla; el responsable solo programa o quita reposiciones propias.
+
+alter table public.bloques_horario enable row level security;
+
+create policy bloques_select on public.bloques_horario for select to authenticated
+using (
+  institucion_id = app.mi_institucion()
+  and (
+    app.mi_rol() = 'administrador'
+    or (app.mi_rol() = 'responsable' and app.soy_responsable_de_bloque(grupo_id, asignatura_id))
+    or (app.mi_rol() = 'miembro' and grupo_id = app.mi_grupo())
+  )
+);
+
+create policy bloques_admin_write on public.bloques_horario for all to authenticated
+using      (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador')
+with check (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador');
+
+create policy bloques_responsable_insert on public.bloques_horario for insert to authenticated
+with check (
+  institucion_id = app.mi_institucion()
+  and app.mi_rol() = 'responsable'
+  and fecha is not null
+  and app.soy_responsable_de_bloque(grupo_id, asignatura_id)
+);
+
+create policy bloques_responsable_delete on public.bloques_horario for delete to authenticated
+using (
+  institucion_id = app.mi_institucion()
+  and app.mi_rol() = 'responsable'
+  and fecha is not null
+  and app.soy_responsable_de_bloque(grupo_id, asignatura_id)
+);
+
+revoke all on public.bloques_horario from anon;
+
+
+-- ════════════════════════ migrations/20261128_15_calendario_academico.sql ════════════════════════
+
+-- Migración 15 — Calendario académico, planificación de clases y asistencia mínima.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+--
+--   · periodos_academicos : el semestre (o trimestre, o año) de la institución: fecha de inicio y cuántas
+--                           semanas dura (p. ej. 18). Sirve para numerar las semanas y para saber cuántas
+--                           clases tiene un ramo en total.
+--   · dias_no_lectivos    : feriados, suspensiones y recesos. Ese día no hay clases, así que no cuenta en el
+--                           total de clases ni como inasistencia.
+--   · planificaciones_clase: qué se va a hacer en cada clase (tema, actividad, evaluación). La completa el
+--                           responsable de la asignatura (o el administrador) y la leen los miembros del curso.
+--   · asistencia_minima   : % de asistencia que exige la institución (por defecto 70) y, si hace falta, uno
+--                           distinto por asignatura. Con él se calcula cuántas faltas le quedan a cada alumno.
+--
+-- Tomar asistencia sigue sin depender del calendario: el calendario solo ordena y explica el total.
+
+-- ───────────────────────── asistencia mínima ─────────────────────────
+
+alter table public.instituciones
+  add column asistencia_minima smallint default 70
+  check (asistencia_minima is null or asistencia_minima between 1 and 100);
+
+alter table public.asignaturas
+  add column asistencia_minima smallint
+  check (asistencia_minima is null or asistencia_minima between 1 and 100);
+
+comment on column public.instituciones.asistencia_minima is
+  '% de asistencia exigido (null = no se exige). Las asignaturas pueden tener uno propio.';
+comment on column public.asignaturas.asistencia_minima is
+  '% de asistencia exigido en esta asignatura; null = el de la institución.';
+
+-- ───────────────────────── periodos_academicos ─────────────────────────
+
+create table public.periodos_academicos (
+  id              uuid primary key default gen_random_uuid(),
+  institucion_id  uuid not null references public.instituciones(id) on delete cascade,
+  nombre          text not null check (char_length(btrim(nombre)) between 1 and 60),
+  fecha_inicio    date not null,
+  semanas         smallint not null check (semanas between 1 and 60),
+  created_at      timestamptz not null default now()
+);
+
+create index idx_periodos_institucion on public.periodos_academicos (institucion_id, fecha_inicio);
+
+-- Dos períodos de una misma institución no pueden superponerse. El último día es
+-- fecha_inicio + semanas × 7 − 1.
+create or replace function public.validar_periodo_academico()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.periodos_academicos p
+    where p.id <> new.id
+      and p.institucion_id = new.institucion_id
+      and p.fecha_inicio <= new.fecha_inicio + new.semanas * 7 - 1
+      and new.fecha_inicio <= p.fecha_inicio + p.semanas * 7 - 1
+  ) then
+    raise exception 'Ese período se superpone con otro período académico.' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validar_periodo_academico on public.periodos_academicos;
+
+create trigger trg_validar_periodo_academico
+  before insert or update on public.periodos_academicos
+  for each row
+  execute function public.validar_periodo_academico();
+
+-- ───────────────────────── dias_no_lectivos ─────────────────────────
+
+create table public.dias_no_lectivos (
+  id              uuid primary key default gen_random_uuid(),
+  institucion_id  uuid not null references public.instituciones(id) on delete cascade,
+  fecha           date not null,
+  nombre          text not null check (char_length(btrim(nombre)) between 1 and 80),
+  tipo            text not null default 'feriado' check (tipo in ('feriado', 'suspension', 'receso')),
+  created_at      timestamptz not null default now(),
+  unique (institucion_id, fecha)
+);
+
+-- ───────────────────────── planificaciones_clase ─────────────────────────
+
+create table public.planificaciones_clase (
+  id              uuid primary key default gen_random_uuid(),
+  institucion_id  uuid not null references public.instituciones(id) on delete cascade,
+  grupo_id        uuid not null references public.grupos(id) on delete cascade,
+  asignatura_id   uuid references public.asignaturas(id) on delete cascade,
+  fecha           date not null,
+  tipo            text not null default 'clase' check (tipo in ('clase', 'evaluacion', 'actividad')),
+  tema            text not null check (char_length(btrim(tema)) between 1 and 160),
+  detalle         text check (detalle is null or char_length(detalle) <= 1000),
+  creado_por      uuid references public.usuarios(id) on delete set null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+-- Una planificación por clase y día: una por asignatura (educativa) o una por departamento (empresa).
+create unique index uq_planificacion_asignatura on public.planificaciones_clase (asignatura_id, fecha)
+  where asignatura_id is not null;
+create unique index uq_planificacion_grupo on public.planificaciones_clase (grupo_id, fecha)
+  where asignatura_id is null;
+create index idx_planificacion_grupo_fecha on public.planificaciones_clase (grupo_id, fecha);
+
+create or replace function public.validar_planificacion_clase()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_grupo_inst uuid;
+  v_asig_grupo uuid;
+  v_asig_inst  uuid;
+begin
+  select institucion_id into v_grupo_inst from public.grupos where id = new.grupo_id;
+  if v_grupo_inst is null or v_grupo_inst <> new.institucion_id then
+    raise exception 'El curso no pertenece a esta institución.' using errcode = '23514';
+  end if;
+
+  if new.asignatura_id is not null then
+    select grupo_id, institucion_id into v_asig_grupo, v_asig_inst
+      from public.asignaturas where id = new.asignatura_id;
+    if v_asig_grupo is null or v_asig_grupo <> new.grupo_id or v_asig_inst <> new.institucion_id then
+      raise exception 'La asignatura no pertenece a ese curso.' using errcode = '23514';
+    end if;
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validar_planificacion_clase on public.planificaciones_clase;
+
+create trigger trg_validar_planificacion_clase
+  before insert or update on public.planificaciones_clase
+  for each row
+  execute function public.validar_planificacion_clase();
+
+-- ───────────────────────── RLS ─────────────────────────
+-- Períodos y días sin clases: los lee cualquiera de la institución, los edita el administrador.
+-- Planificaciones: las lee el administrador, el responsable de la clase y los miembros del curso;
+-- las escribe el administrador o el responsable de esa clase.
+
+alter table public.periodos_academicos  enable row level security;
+alter table public.dias_no_lectivos     enable row level security;
+alter table public.planificaciones_clase enable row level security;
+
+create policy periodos_select on public.periodos_academicos for select to authenticated
+using (institucion_id = app.mi_institucion());
+
+create policy periodos_admin_write on public.periodos_academicos for all to authenticated
+using      (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador')
+with check (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador');
+
+create policy dias_select on public.dias_no_lectivos for select to authenticated
+using (institucion_id = app.mi_institucion());
+
+create policy dias_admin_write on public.dias_no_lectivos for all to authenticated
+using      (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador')
+with check (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador');
+
+create policy planificacion_select on public.planificaciones_clase for select to authenticated
+using (
+  institucion_id = app.mi_institucion()
+  and (
+    app.mi_rol() = 'administrador'
+    or (app.mi_rol() = 'responsable' and app.soy_responsable_de_bloque(grupo_id, asignatura_id))
+    or (app.mi_rol() = 'miembro' and grupo_id = app.mi_grupo())
+  )
+);
+
+create policy planificacion_admin_write on public.planificaciones_clase for all to authenticated
+using      (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador')
+with check (institucion_id = app.mi_institucion() and app.mi_rol() = 'administrador');
+
+create policy planificacion_responsable_write on public.planificaciones_clase for all to authenticated
+using (
+  institucion_id = app.mi_institucion()
+  and app.mi_rol() = 'responsable'
+  and app.soy_responsable_de_bloque(grupo_id, asignatura_id)
+)
+with check (
+  institucion_id = app.mi_institucion()
+  and app.mi_rol() = 'responsable'
+  and app.soy_responsable_de_bloque(grupo_id, asignatura_id)
+);
+
+revoke all on public.periodos_academicos   from anon;
+revoke all on public.dias_no_lectivos      from anon;
+revoke all on public.planificaciones_clase from anon;
+
+
+-- ════════════════════════ migrations/20261129_16_carga_masiva_horarios.sql ════════════════════════
+
+-- Migración 16 — Carga masiva de horarios.
+--
+-- El horario se arma desde un archivo (Excel/CSV) con una fila por clase de la semana, para todos los
+-- profesores a la vez, y se vuelve a cargar al empezar cada semestre. Esta función lo guarda TODO o NADA:
+--
+--   · si p_reemplazar es verdadero, primero borra el horario semanal de la institución (las reposiciones, que
+--     tienen fecha, se conservan);
+--   · crea las asignaturas que todavía no existen en el curso y cambia el profesor de las que ya existen cuando
+--     el archivo indica otro;
+--   · inserta cada clase pasando por las mismas reglas de siempre (validar_bloque_horario: un curso o un
+--     profesor no pueden estar en dos clases a la vez).
+--
+-- Si cualquier fila falla, se deshace todo (incluido el borrado) y el mensaje dice qué fila fue. La pantalla ya
+-- revisó el archivo antes de llamar aquí, así que este camino es la red de seguridad, no el filtro principal.
+-- Solo la usa el administrador.
+
+create or replace function public.cargar_horario_masivo(p_bloques jsonb, p_reemplazar boolean default false)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_inst        uuid := app.mi_institucion();
+  v_item        jsonb;
+  v_n           integer := 0;
+  v_borrados    integer := 0;
+  v_creadas     integer := 0;
+  v_cambios     integer := 0;
+  v_grupo       uuid;
+  v_asig        uuid;
+  v_nombre      text;
+  v_resp        uuid;
+  v_resp_actual uuid;
+begin
+  if app.mi_rol() is distinct from 'administrador' then
+    raise exception 'Solo el administrador puede cargar horarios.' using errcode = '42501';
+  end if;
+
+  if p_bloques is null or jsonb_typeof(p_bloques) <> 'array' or jsonb_array_length(p_bloques) = 0 then
+    raise exception 'No hay clases para cargar.' using errcode = '23514';
+  end if;
+
+  if jsonb_array_length(p_bloques) > 3000 then
+    raise exception 'El archivo tiene demasiadas clases: divídelo en partes de hasta 3000.' using errcode = '23514';
+  end if;
+
+  if p_reemplazar then
+    delete from public.bloques_horario where institucion_id = v_inst and fecha is null;
+    get diagnostics v_borrados = row_count;
+  end if;
+
+  for v_item in select value from jsonb_array_elements(p_bloques) loop
+    v_n := v_n + 1;
+
+    begin
+      v_grupo  := (v_item ->> 'grupo_id')::uuid;
+      v_asig   := nullif(v_item ->> 'asignatura_id', '')::uuid;
+      v_nombre := nullif(btrim(coalesce(v_item ->> 'asignatura_nombre', '')), '');
+      v_resp   := nullif(v_item ->> 'responsable_id', '')::uuid;
+
+      -- La asignatura se identifica por id o, si es nueva, por su nombre dentro del curso.
+      if v_asig is null and v_nombre is not null then
+        select id, responsable_id into v_asig, v_resp_actual
+        from public.asignaturas
+        where grupo_id = v_grupo and institucion_id = v_inst and lower(nombre) = lower(v_nombre);
+
+        if v_asig is null then
+          insert into public.asignaturas (institucion_id, grupo_id, nombre, responsable_id)
+          values (v_inst, v_grupo, v_nombre, v_resp)
+          returning id into v_asig;
+          v_creadas := v_creadas + 1;
+          v_resp_actual := v_resp;
+        end if;
+      elsif v_asig is not null then
+        select responsable_id into v_resp_actual
+        from public.asignaturas where id = v_asig and institucion_id = v_inst;
+      end if;
+
+      if v_asig is not null and v_resp is not null and v_resp_actual is distinct from v_resp then
+        update public.asignaturas set responsable_id = v_resp where id = v_asig and institucion_id = v_inst;
+        v_cambios := v_cambios + 1;
+      end if;
+
+      insert into public.bloques_horario (institucion_id, grupo_id, asignatura_id, dia_semana, hora_inicio, hora_fin, sala, fecha, creado_por)
+      values (
+        v_inst,
+        v_grupo,
+        v_asig,
+        (v_item ->> 'dia_semana')::smallint,
+        (v_item ->> 'hora_inicio')::time,
+        (v_item ->> 'hora_fin')::time,
+        nullif(btrim(coalesce(v_item ->> 'sala', '')), ''),
+        null,
+        (select auth.uid())
+      );
+    exception when others then
+      -- se conserva el código del error original (así la pantalla lo traduce igual que al guardar a mano)
+      raise exception 'Fila %: %', v_n, sqlerrm using errcode = sqlstate;
+    end;
+  end loop;
+
+  return jsonb_build_object(
+    'clases', v_n,
+    'borradas', v_borrados,
+    'asignaturas_creadas', v_creadas,
+    'profesores_cambiados', v_cambios
+  );
+end;
+$$;
+
+revoke all on function public.cargar_horario_masivo(jsonb, boolean) from public, anon;
+grant execute on function public.cargar_horario_masivo(jsonb, boolean) to authenticated;

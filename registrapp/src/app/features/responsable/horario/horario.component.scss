@@ -1,0 +1,259 @@
+.hola {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--rp-ink-muted);
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.bajada {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--rp-ink-muted);
+}
+
+.cargando {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--rp-text-muted);
+}
+
+.ahora-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+
+  &.en-curso {
+    background: var(--rp-accent-soft);
+    border-color: var(--rp-accent-strong);
+  }
+
+  .etiqueta {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rp-text-muted);
+  }
+
+  .titulo {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .rango {
+    font-size: 13.5px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.boton-tomar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 13px 16px;
+  border-radius: 2px;
+  background: var(--rp-accent);
+  color: var(--rp-accent-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    filter: brightness(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-ink);
+    outline-offset: 2px;
+  }
+}
+
+.enlace-libre {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rp-text);
+}
+
+.nueva {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rp-text);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 2px;
+  }
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--rp-border);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  label,
+  .rotulo {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .opcional {
+    font-weight: 400;
+    color: var(--rp-text-muted);
+  }
+
+  input {
+    width: 100%;
+  }
+}
+
+:host ::ng-deep .ancho {
+  width: 100%;
+}
+
+.fila-horas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vacio {
+  margin: 0;
+  padding: 16px;
+  font-size: 13.5px;
+  color: var(--rp-text-muted);
+}
+
+.lista-repos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    box-shadow: inset 3px 0 0 var(--rp-accent-strong);
+
+    & + li {
+      border-top: 1px solid var(--rp-border);
+    }
+  }
+
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    strong {
+      font-size: 14px;
+    }
+
+    span {
+      font-size: 12.5px;
+      color: var(--rp-text-muted);
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.quitar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  color: var(--rp-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: #b3261e;
+    border-color: #b3261e;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rp-accent-strong);
+    outline-offset: 2px;
+  }
+}
+
+.secciones {
+  display: flex;
+  border: 1px solid var(--rp-border);
+  border-radius: 2px;
+  background: var(--rp-surface);
+  overflow: hidden;
+
+  button {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--rp-text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--rp-border);
+    }
+
+    &.activa {
+      background: var(--rp-ink);
+      color: var(--rp-accent);
+      font-weight: 700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--rp-accent-strong);
+      outline-offset: -2px;
+    }
+  }
+}

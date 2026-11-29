@@ -9,7 +9,7 @@ h1 {
 .bajada {
   margin: 6px 0 0;
   font-size: 14px;
-  color: #a4a6b3;
+  color: var(--rp-ink-muted);
 }
 
 .resumen ul {
@@ -38,7 +38,7 @@ h1 {
 
 .skel {
   height: 72px;
-  background: linear-gradient(90deg, #eceee6 25%, #f7f8f3 50%, #eceee6 75%);
+  background: linear-gradient(90deg, var(--rp-sunken) 25%, var(--rp-sunken-2) 50%, var(--rp-sunken) 75%);
   background-size: 200% 100%;
   animation: brillo 1.4s ease-in-out infinite;
 }
@@ -139,4 +139,13 @@ h1 {
   .skel {
     animation: none;
   }
+}
+
+.subtitulo {
+  margin: 20px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rp-text-muted);
 }

@@ -2,7 +2,7 @@
 .hola {
   margin: 8px 0 0;
   font-size: 14px;
-  color: #a4a6b3;
+  color: var(--rp-ink-muted);
 }
 
 h1 {
@@ -22,7 +22,7 @@ h1 {
   background: var(--rp-ink-soft);
   border: 1px solid var(--rp-ink-border);
   font-size: 13px;
-  color: #c9cbd6;
+  color: var(--rp-ink-text);
 
   i {
     color: var(--rp-accent);
@@ -78,7 +78,7 @@ h1 {
   position: relative;
   height: 8px;
   margin-top: 16px;
-  background: #e9eae4;
+  background: var(--rp-track);
 
   i {
     display: block;
@@ -179,7 +179,7 @@ h1 {
 }
 
 .skel {
-  background: linear-gradient(90deg, #eceee6 25%, #f7f8f3 50%, #eceee6 75%);
+  background: linear-gradient(90deg, var(--rp-sunken) 25%, var(--rp-sunken-2) 50%, var(--rp-sunken) 75%);
   background-size: 200% 100%;
   animation: brillo 1.4s ease-in-out infinite;
 
@@ -201,5 +201,29 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .skel {
     animation: none;
+  }
+}
+
+// Asignaturas en riesgo o bajo el mínimo: lo único que se destaca fuera de la pantalla de asistencia
+.atencion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rp-text-muted);
+  }
+
+  .ver-todas {
+    align-self: flex-start;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rp-text);
+    text-underline-offset: 3px;
   }
 }

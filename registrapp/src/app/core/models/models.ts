@@ -13,6 +13,10 @@ export interface Institucion {
   sede_lng: number | null;
   radio_proximidad_m: number;
   radio_exacto_m: number;
+  /** Paleta de color de la institución (ver PaletaService). */
+  paleta?: string;
+  /** % de asistencia que se exige (null = no se exige). Cada asignatura puede tener el suyo. */
+  asistencia_minima?: number | null;
   created_at: string;
 }
 
@@ -33,7 +37,76 @@ export interface Asignatura {
   nombre: string;
   responsable_id: string | null;
   activo: boolean;
+  /** % de asistencia exigido en esta asignatura; null = el de la institución. */
+  asistencia_minima?: number | null;
   created_at: string;
+}
+
+/**
+ * Horario — un bloque de la plantilla semanal. `fecha` null: se repite cada semana (dia_semana 1 = lunes … 7 = domingo).
+ * Con `fecha`: reposición de un solo día. En instituciones corporativas `asignatura_id` es null (jornada del departamento).
+ */
+export interface BloqueHorario {
+  id: string;
+  institucion_id: string;
+  grupo_id: string;
+  asignatura_id: string | null;
+  dia_semana: number;
+  /** 'HH:MM:SS' tal como lo entrega Postgres */
+  hora_inicio: string;
+  hora_fin: string;
+  sala: string | null;
+  fecha: string | null;
+  created_at: string;
+}
+
+/** Un bloque con los nombres ya resueltos, listo para mostrar. */
+export interface BloqueDetallado extends BloqueHorario {
+  grupo: string;
+  asignatura: string | null;
+  responsable_id: string | null;
+  responsable: string | null;
+}
+
+/** El semestre (o trimestre, o año): empieza en `fecha_inicio` y dura `semanas` semanas completas. */
+export interface PeriodoAcademico {
+  id: string;
+  institucion_id: string;
+  nombre: string;
+  /** 'yyyy-MM-dd' */
+  fecha_inicio: string;
+  semanas: number;
+  created_at: string;
+}
+
+export type TipoDiaNoLectivo = 'feriado' | 'suspension' | 'receso';
+
+/** Un día sin clases: no cuenta en el total de clases ni como inasistencia. */
+export interface DiaNoLectivo {
+  id: string;
+  institucion_id: string;
+  /** 'yyyy-MM-dd' */
+  fecha: string;
+  nombre: string;
+  tipo: TipoDiaNoLectivo;
+  created_at: string;
+}
+
+export type TipoPlanificacion = 'clase' | 'evaluacion' | 'actividad';
+
+/** Qué se va a hacer en una clase (tema, actividad o evaluación). `asignatura_id` null: jornada de un departamento. */
+export interface PlanificacionClase {
+  id: string;
+  institucion_id: string;
+  grupo_id: string;
+  asignatura_id: string | null;
+  /** 'yyyy-MM-dd' */
+  fecha: string;
+  tipo: TipoPlanificacion;
+  tema: string;
+  detalle: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Usuario {

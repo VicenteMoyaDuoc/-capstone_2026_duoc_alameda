@@ -1,6 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { PaletaService } from '../../../core/services/paleta.service';
 
 export interface PestanaMovil {
   ruta: string;
@@ -15,7 +16,8 @@ export interface PestanaMovil {
 export const PESTANAS_ALUMNO: PestanaMovil[] = [
   { ruta: '/miembro', icono: 'pi-home', texto: 'Inicio', exacta: true },
   { ruta: '/miembro/escanear', icono: 'pi-qrcode', texto: 'Escanear' },
-  { ruta: '/miembro/historial', icono: 'pi-calendar', texto: 'Historial' }
+  { ruta: '/miembro/horario', icono: 'pi-clock', texto: 'Horario' },
+  { ruta: '/miembro/historial', icono: 'pi-chart-bar', texto: 'Asistencia' }
 ];
 
 /**
@@ -30,6 +32,7 @@ export const PESTANAS_ALUMNO: PestanaMovil[] = [
   styleUrl: './marco-movil.component.scss'
 })
 export class MarcoMovilComponent {
+  readonly paleta = inject(PaletaService);
   readonly auth = inject(AuthService);
   readonly pestanas = input<PestanaMovil[]>(PESTANAS_ALUMNO);
 

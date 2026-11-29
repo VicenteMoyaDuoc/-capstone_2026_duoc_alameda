@@ -6,6 +6,7 @@ import { PasswordModule } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { PaletaService } from '../../../core/services/paleta.service';
 
 function contraseniasCoinciden(): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
@@ -23,6 +24,7 @@ function contraseniasCoinciden(): ValidatorFn {
   styleUrl: './registro.component.scss'
 })
 export class RegistroComponent {
+  readonly paleta = inject(PaletaService);
   private readonly fb = inject(FormBuilder);
   private readonly supabase = inject(SupabaseService).client;
 

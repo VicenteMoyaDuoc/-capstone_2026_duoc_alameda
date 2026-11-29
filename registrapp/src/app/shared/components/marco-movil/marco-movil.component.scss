@@ -76,7 +76,7 @@
   border: 1px solid var(--rp-ink-border);
   border-radius: 0;
   background: transparent;
-  color: #a4a6b3;
+  color: var(--rp-ink-muted);
   font-size: 14px;
   cursor: pointer;
 
@@ -165,7 +165,7 @@
       }
 
       i {
-        color: #5c8a1c;
+        color: var(--rp-accent-strong);
       }
     }
   }

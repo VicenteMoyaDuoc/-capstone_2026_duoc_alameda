@@ -61,8 +61,8 @@
       color: #777;
 
       &.abierta {
-        background: #eaf9d9;
-        color: #3f7d1c;
+        background: var(--rp-accent-soft);
+        color: var(--rp-accent-strong);
       }
     }
   }

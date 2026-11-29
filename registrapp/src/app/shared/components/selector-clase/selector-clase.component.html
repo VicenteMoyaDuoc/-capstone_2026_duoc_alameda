@@ -1,0 +1,38 @@
+@if (resumenUnico(); as texto) {
+  <p class="unica"><i class="pi pi-bookmark" aria-hidden="true"></i> {{ texto }}</p>
+} @else {
+  <div class="selector">
+    @if (grupos().length > 1) {
+      <div class="campo">
+        <label [for]="idBase() + '-grupo'">{{ etiquetaGrupo() }}</label>
+        <p-select
+          [inputId]="idBase() + '-grupo'"
+          [options]="grupos()"
+          optionLabel="nombre"
+          optionValue="id"
+          [ngModel]="grupoElegido()"
+          (ngModelChange)="elegirGrupo($event)"
+          [placeholder]="placeholderGrupo()"
+          appendTo="body"
+        />
+      </div>
+    } @else if (grupos().length === 1) {
+      <p class="unica"><i class="pi pi-bookmark" aria-hidden="true"></i> {{ grupos()[0].nombre }}</p>
+    }
+
+    @if (mostrarAsignaturas()) {
+      <div class="campo">
+        <span class="rotulo" [id]="idBase() + '-asignatura'">{{ etiquetaAsignatura() }}</span>
+        <div class="fichas" role="radiogroup" [attr.aria-labelledby]="idBase() + '-asignatura'">
+          @for (o of delGrupo(); track o.clave) {
+            <button type="button" role="radio" [attr.aria-checked]="o.clave === seleccion()" [class.activa]="o.clave === seleccion()" (click)="elegirAsignatura(o.clave)">
+              {{ etiquetaDe(o) }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else if (delGrupo().length === 1 && delGrupo()[0].asignaturaId) {
+      <p class="unica"><i class="pi pi-book" aria-hidden="true"></i> {{ delGrupo()[0].nombre }}</p>
+    }
+  </div>
+}

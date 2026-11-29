@@ -4,13 +4,15 @@
  * Los cambios (crear/editar/borrar) viven en memoria y se pierden al recargar la página.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BaseDeDatosDev, Fila, calcularVista, crearBaseDeDatosDev } from './dev-datos';
+import { BaseDeDatosDev, Fila, ID_DEV_POR_ROL, calcularVista, crearBaseDeDatosDev, rolFalsoActivo } from './dev-datos';
+import { bloquesChocan } from '../utils/horario';
+import { finDelPeriodo } from '../utils/calendario';
 // La misma lógica de ubicación que ejecutará la Edge Function real `registrar-asistencia`.
 import { datosGeoRespuesta, evaluarUbicacion, mensajeGeo, type ModoGeo, type PuntoReferencia, type Ubicacion } from '../../../../supabase/functions/_shared/geo';
 
 interface Respuesta {
   data: unknown;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
   count: number | null;
 }
 
@@ -42,6 +44,68 @@ function predicadoDeFiltro(texto: string): Predicado {
     default:
       return () => true;
   }
+}
+
+/** Las mismas reglas que el trigger validar_bloque_horario de la base de datos (migración 14). */
+function errorDeBloque(db: BaseDeDatosDev, bloque: Fila): { message: string; code: string } | null {
+  const responsableDe = (b: Fila): string | null => {
+    const fuente = b['asignatura_id']
+      ? db.asignaturas.find((a) => a['id'] === b['asignatura_id'])
+      : db.grupos.find((g) => g['id'] === b['grupo_id']);
+    return (fuente?.['responsable_id'] as string | null | undefined) ?? null;
+  };
+
+  if (String(bloque['hora_fin']) <= String(bloque['hora_inicio'])) {
+    return { message: 'violates check constraint "bloques_horas_validas"', code: '23514' };
+  }
+  const otros = db.bloques_horario.filter((b) => b['id'] !== bloque['id']);
+  const chocanConCurso = otros.some((b) => b['grupo_id'] === bloque['grupo_id'] && bloquesChocan(b as never, bloque as never));
+  if (chocanConCurso) return { message: 'El curso ya tiene otra clase en ese horario.', code: '23514' };
+
+  const responsable = responsableDe(bloque);
+  if (responsable && otros.some((b) => responsableDe(b) === responsable && bloquesChocan(b as never, bloque as never))) {
+    return { message: 'El responsable ya tiene otra clase en ese horario.', code: '23514' };
+  }
+  return null;
+}
+
+/** Las reglas de la migración 15: períodos sin superponerse y una sola planificación por clase y día. */
+function errorDeCalendario(db: BaseDeDatosDev, tabla: string, fila: Fila): { message: string; code: string } | null {
+  if (tabla === 'periodos_academicos') {
+    const choca = db.periodos_academicos.some(
+      (p) => p['id'] !== fila['id'] && p['fecha_inicio'] <= finDelPeriodo(fila as never) && fila['fecha_inicio'] <= finDelPeriodo(p as never)
+    );
+    if (choca) return { message: 'Ese período se superpone con otro período académico.', code: '23514' };
+  }
+  if (tabla === 'dias_no_lectivos' && db.dias_no_lectivos.some((d) => d['id'] !== fila['id'] && d['fecha'] === fila['fecha'])) {
+    return { message: 'duplicate key value violates unique constraint "dias_no_lectivos_institucion_id_fecha_key"', code: '23505' };
+  }
+  if (tabla === 'planificaciones_clase') {
+    const repetida = db.planificaciones_clase.some(
+      (p) => p['id'] !== fila['id'] && p['grupo_id'] === fila['grupo_id'] && (p['asignatura_id'] ?? null) === (fila['asignatura_id'] ?? null) && p['fecha'] === fila['fecha']
+    );
+    if (repetida) return { message: 'duplicate key value violates unique constraint "uq_planificacion"', code: '23505' };
+  }
+  return null;
+}
+
+/**
+ * Emula la política RLS bloques_select de la migración 14: el administrador ve todo, el responsable solo sus
+ * bloques y el miembro los de su curso. (El cliente falso no tiene RLS, así que se aplica a mano.)
+ */
+function bloqueVisible(db: BaseDeDatosDev, bloque: Fila): boolean {
+  const rol = rolFalsoActivo();
+  if (rol === 'responsable') {
+    const fuente = bloque['asignatura_id']
+      ? db.asignaturas.find((a) => a['id'] === bloque['asignatura_id'])
+      : db.grupos.find((g) => g['id'] === bloque['grupo_id']);
+    return fuente?.['responsable_id'] === ID_DEV_POR_ROL.responsable;
+  }
+  if (rol === 'miembro') {
+    const yo = db.usuarios.find((u) => u['id'] === ID_DEV_POR_ROL.miembro);
+    return bloque['grupo_id'] === yo?.['grupo_id'];
+  }
+  return true;
 }
 
 class Consulta implements PromiseLike<Respuesta> {
@@ -92,6 +156,11 @@ class Consulta implements PromiseLike<Respuesta> {
   }
   is(columna: string, valor: unknown): this {
     this.filtros.push((f) => (valor === null ? f[columna] == null : f[columna] === valor));
+    return this;
+  }
+  not(columna: string, operador: string, valor: unknown): this {
+    if (operador === 'is') this.filtros.push((f) => (valor === null ? f[columna] != null : f[columna] !== valor));
+    else if (operador === 'eq') this.filtros.push((f) => f[columna] !== valor);
     return this;
   }
   gte(columna: string, valor: unknown): this {
@@ -165,12 +234,34 @@ class Consulta implements PromiseLike<Respuesta> {
         ...(this.tabla === 'solicitudes' ? { estado: 'pendiente', tipo: 'asignatura', detalle: null, respuesta: null, resuelta_en: null } : {}),
         ...d
       }));
+      if (this.tabla === 'bloques_horario') {
+        for (const nueva of nuevas) {
+          const fallo = errorDeBloque(this.db, nueva);
+          if (fallo) return { data: null, error: fallo, count: null };
+          tablaDatos.push(nueva);
+        }
+        return this.resultado(nuevas, null);
+      }
+      for (const nueva of nuevas) {
+        const fallo = errorDeCalendario(this.db, this.tabla, nueva);
+        if (fallo) return { data: null, error: fallo, count: null };
+      }
       tablaDatos.push(...nuevas);
       return this.resultado(nuevas, null);
     }
 
     if (this.modo === 'update') {
       const afectadas = tablaDatos.filter(coincide);
+      if (this.tabla === 'bloques_horario') {
+        for (const f of afectadas) {
+          const fallo = errorDeBloque(this.db, { ...f, ...this.payload });
+          if (fallo) return { data: null, error: fallo, count: null };
+        }
+      }
+      for (const f of afectadas) {
+        const fallo = errorDeCalendario(this.db, this.tabla, { ...f, ...this.payload });
+        if (fallo) return { data: null, error: fallo, count: null };
+      }
       afectadas.forEach((f) => Object.assign(f, this.payload));
       return this.resultado(afectadas, null);
     }
@@ -183,6 +274,8 @@ class Consulta implements PromiseLike<Respuesta> {
 
     const origen = esVista ? calcularVista(this.tabla, this.db) : tablaDatos;
     let filas = origen.filter(coincide);
+    // la planificación la ven las mismas personas que el bloque de esa clase
+    if (this.tabla === 'bloques_horario' || this.tabla === 'planificaciones_clase') filas = filas.filter((b) => bloqueVisible(this.db, b));
 
     // Emula el join embebido `responsable:usuarios!grupos_responsable_id_fkey(nombre_completo)`.
     if (this.tabla === 'grupos') {
@@ -190,6 +283,11 @@ class Consulta implements PromiseLike<Respuesta> {
         const u = this.db.usuarios.find((x) => x['id'] === g['responsable_id']);
         return { ...g, responsable: u ? { nombre_completo: u['nombre_completo'] } : null };
       });
+    }
+
+    // Emula el join embebido `grupo:grupos(nombre)` de las asignaturas.
+    if (this.tabla === 'asignaturas') {
+      filas = filas.map((a) => ({ ...a, grupo: { nombre: this.db.grupos.find((g) => g['id'] === a['grupo_id'])?.['nombre'] ?? '' } }));
     }
 
     for (const { columna, asc } of [...this.orden].reverse()) {
@@ -220,6 +318,77 @@ function crearCanalFalso(): Record<string, unknown> {
     unsubscribe: () => Promise.resolve('ok')
   };
   return canal;
+}
+
+/** La misma función que la migración 16: todo o nada, con las reglas de horario de siempre. */
+function cargarHorarioMasivo(db: BaseDeDatosDev, args?: Fila): { data: unknown; error: { message: string; code?: string } | null } {
+  const items = (args?.['p_bloques'] as Fila[] | undefined) ?? [];
+  if (items.length === 0) return { data: null, error: { message: 'No hay clases para cargar.', code: '23514' } };
+
+  const copiaBloques = [...db.bloques_horario];
+  const copiaAsignaturas = db.asignaturas.map((a) => ({ ...a }));
+  const deshacer = () => {
+    db.bloques_horario.splice(0, db.bloques_horario.length, ...copiaBloques);
+    db.asignaturas.splice(0, db.asignaturas.length, ...copiaAsignaturas);
+  };
+
+  let borradas = 0;
+  if (args?.['p_reemplazar']) {
+    const quedan = db.bloques_horario.filter((b) => b['fecha'] !== null);
+    borradas = db.bloques_horario.length - quedan.length;
+    db.bloques_horario.splice(0, db.bloques_horario.length, ...quedan);
+  }
+
+  let creadas = 0;
+  let cambios = 0;
+  let n = 0;
+  for (const item of items) {
+    n++;
+    const grupo = db.grupos.find((g) => g['id'] === item['grupo_id']);
+    if (!grupo) {
+      deshacer();
+      return { data: null, error: { message: `Fila ${n}: El curso no pertenece a esta institución.`, code: '23514' } };
+    }
+
+    let asignaturaId = (item['asignatura_id'] as string | null) ?? null;
+    const nombre = String(item['asignatura_nombre'] ?? '').trim();
+    const responsable = (item['responsable_id'] as string | null) ?? null;
+    if (!asignaturaId && nombre) {
+      let asignatura = db.asignaturas.find((a) => a['grupo_id'] === grupo['id'] && String(a['nombre']).toLowerCase() === nombre.toLowerCase());
+      if (!asignatura) {
+        asignatura = { id: crypto.randomUUID(), institucion_id: grupo['institucion_id'], grupo_id: grupo['id'], nombre, responsable_id: responsable, activo: true, created_at: new Date().toISOString() };
+        db.asignaturas.push(asignatura);
+        creadas++;
+      }
+      asignaturaId = asignatura['id'] as string;
+    }
+    const asignatura = asignaturaId ? db.asignaturas.find((a) => a['id'] === asignaturaId) : null;
+    if (asignatura && responsable && asignatura['responsable_id'] !== responsable) {
+      asignatura['responsable_id'] = responsable;
+      cambios++;
+    }
+
+    const bloque: Fila = {
+      id: crypto.randomUUID(),
+      institucion_id: grupo['institucion_id'],
+      grupo_id: grupo['id'],
+      asignatura_id: asignaturaId,
+      dia_semana: item['dia_semana'],
+      hora_inicio: `${item['hora_inicio']}:00`,
+      hora_fin: `${item['hora_fin']}:00`,
+      sala: (item['sala'] as string | null) ?? null,
+      fecha: null,
+      created_at: new Date().toISOString()
+    };
+    const fallo = errorDeBloque(db, bloque);
+    if (fallo) {
+      deshacer();
+      return { data: null, error: { message: `Fila ${n}: ${fallo.message}`, code: fallo.code } };
+    }
+    db.bloques_horario.push(bloque);
+  }
+
+  return { data: { clases: n, borradas, asignaturas_creadas: creadas, profesores_cambiados: cambios }, error: null };
 }
 
 export function crearClienteFalso(): SupabaseClient {
@@ -265,6 +434,7 @@ export function crearClienteFalso(): SupabaseClient {
         solicitud['resuelta_en'] = new Date().toISOString();
         return Promise.resolve({ data: null, error: null });
       }
+      if (nombre === 'cargar_horario_masivo') return Promise.resolve(cargarHorarioMasivo(db, args));
       return Promise.resolve({ data: null, error: null });
     },
     channel: () => crearCanalFalso(),
