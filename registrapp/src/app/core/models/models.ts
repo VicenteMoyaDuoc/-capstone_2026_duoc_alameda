@@ -9,6 +9,7 @@ export interface Institucion {
   qr_ttl_seg: number;
   /** Verificación de ubicación al registrar asistencia: apagada, en la sede o exacta en la sala. */
   geo_modo: 'off' | 'proximidad' | 'exacta';
+  /** Obsoletos desde la migración 14: las sedes viven en la tabla `sedes`. */
   sede_lat: number | null;
   sede_lng: number | null;
   radio_proximidad_m: number;
@@ -17,6 +18,45 @@ export interface Institucion {
   paleta?: string;
   /** % de asistencia que se exige (null = no se exige). Cada asignatura puede tener el suyo. */
   asistencia_minima?: number | null;
+  created_at: string;
+}
+
+/** Sede de una institución (colegio o empresa). En proximidad basta con estar en alguna sede activa. */
+export interface Sede {
+  id: string;
+  institucion_id: string;
+  nombre: string;
+  direccion: string | null;
+  lat: number;
+  lng: number;
+  radio_m: number;
+  activa: boolean;
+  created_at: string;
+}
+
+/** Horario de QR automático (solo empresas). `dias`: 1 = lunes … 7 = domingo. */
+export interface HorarioQr {
+  id: string;
+  institucion_id: string;
+  nombre: string;
+  dias: number[];
+  /** "HH:MM:SS" */
+  hora_inicio: string;
+  duracion_min: number;
+  tolerancia_min: number;
+  sede_id: string | null;
+  activo: boolean;
+  created_at: string;
+}
+
+/** Pantalla fija (tablet o TV) que muestra el QR automático. Su clave nunca vuelve a mostrarse. */
+export interface PantallaQr {
+  id: string;
+  institucion_id: string;
+  nombre: string;
+  activa: boolean;
+  creada_por: string;
+  ultimo_uso: string | null;
   created_at: string;
 }
 

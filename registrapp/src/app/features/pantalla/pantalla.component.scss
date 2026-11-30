@@ -1,0 +1,153 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #16171c;
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+
+.pantalla {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px clamp(16px, 4vw, 48px);
+  gap: 20px;
+}
+
+.barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  .marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(16px, 2.2vw, 24px);
+    font-weight: 700;
+  }
+
+  .reloj {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+
+    .hora {
+      font-size: clamp(22px, 3.4vw, 40px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fecha {
+      font-size: clamp(12px, 1.4vw, 16px);
+      color: #c9cbd6;
+    }
+  }
+}
+
+.activo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 5vw, 72px);
+  flex-wrap: wrap;
+
+  .texto {
+    max-width: 520px;
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(32px, 5.5vw, 72px);
+      line-height: 1.05;
+      color: #c6f135;
+    }
+
+    .instruccion {
+      margin: 0 0 10px;
+      font-size: clamp(18px, 2.4vw, 30px);
+      line-height: 1.3;
+    }
+
+    .detalle {
+      margin: 0;
+      font-size: clamp(14px, 1.6vw, 20px);
+      color: #c9cbd6;
+    }
+  }
+
+  .qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+
+    ::ng-deep .codigo canvas,
+    ::ng-deep .codigo img {
+      display: block;
+      width: min(72vmin, 560px) !important;
+      height: auto !important;
+      background: #ffffff;
+      padding: 10px;
+    }
+
+    .vigencia {
+      font-size: 14px;
+      color: #c9cbd6;
+    }
+  }
+}
+
+.mensaje {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+
+  i {
+    font-size: clamp(40px, 6vw, 72px);
+    color: #c6f135;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 4.5vw, 56px);
+  }
+
+  p {
+    margin: 0;
+    max-width: 760px;
+    font-size: clamp(16px, 2.2vw, 26px);
+    color: #c9cbd6;
+  }
+}
+
+.pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #8f91a0;
+
+  .aviso {
+    color: #fbbf24;
+    font-weight: 700;
+  }
+
+  .boton {
+    font: inherit;
+    font-size: 13px;
+    color: #c9cbd6;
+    background: transparent;
+    border: 1px solid #3a3c46;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+}

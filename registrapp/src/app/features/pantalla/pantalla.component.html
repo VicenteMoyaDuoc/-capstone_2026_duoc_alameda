@@ -1,0 +1,66 @@
+<main class="pantalla">
+  <header class="barra">
+    <div class="marca">
+      <img src="logo-qr-oscuro.svg" alt="" width="34" height="34" />
+      <span>{{ estado()?.institucion ?? 'registrApp' }}</span>
+    </div>
+    <div class="reloj">
+      <span class="hora">{{ relojTexto() }}</span>
+      <span class="fecha">{{ fechaTexto() }}</span>
+    </div>
+  </header>
+
+  @let e = estado();
+  @let textoInvalida = invalida();
+  @if (sinClave()) {
+    <section class="mensaje">
+      <i class="pi pi-link"></i>
+      <h1>Falta el enlace de la pantalla</h1>
+      <p>Abre en este equipo el enlace que crea el administrador en «QR automático → Pantallas de la entrada».</p>
+    </section>
+  } @else if (textoInvalida) {
+    <section class="mensaje">
+      <i class="pi pi-ban"></i>
+      <h1>Pantalla desactivada</h1>
+      <p>{{ textoInvalida }}</p>
+    </section>
+  } @else if (e) {
+    @if (e.activo) {
+      <section class="activo">
+        <div class="texto">
+          <h1>{{ e.horario.nombre }}</h1>
+          <p class="instruccion">Escanea el código con tu celular para registrar tu asistencia.</p>
+          <p class="detalle">Abierto hasta las {{ textoHasta() }}</p>
+        </div>
+        <div class="qr">
+          <qrcode [qrdata]="qrUrl()" [width]="520" [errorCorrectionLevel]="'M'" [margin]="2" cssClass="codigo" />
+          <span class="vigencia">El código cambia solo · {{ segundosQr() }} s</span>
+        </div>
+      </section>
+    } @else {
+      <section class="mensaje">
+        <i class="pi pi-clock"></i>
+        <h1>Fuera de horario</h1>
+        @if (textoProximo(); as proximo) {
+          <p>Próximo registro · {{ proximo }}</p>
+        } @else {
+          <p>No hay horarios activos. El administrador los programa en «QR automático».</p>
+        }
+      </section>
+    }
+  } @else {
+    <section class="mensaje">
+      <i class="pi pi-spin pi-spinner"></i>
+      <h1>Conectando…</h1>
+    </section>
+  }
+
+  <footer class="pie">
+    @if (sinConexion()) {
+      <span class="aviso"><i class="pi pi-wifi"></i> Sin conexión. Reintentando…</span>
+    } @else {
+      <span>{{ estado()?.pantalla }}</span>
+    }
+    <button type="button" class="boton" (click)="pantallaCompleta()"><i class="pi pi-window-maximize"></i> Pantalla completa</button>
+  </footer>
+</main>

@@ -1,0 +1,135 @@
+<div class="sedes">
+  <div class="cabecera">
+    <div>
+      <h3>Sedes</h3>
+      <p class="ayuda">Lugares donde se puede registrar asistencia. Basta con estar en cualquiera de las sedes activas.</p>
+    </div>
+    <div class="botones">
+      @if (faltaDuoc()) {
+        <button pButton type="button" severity="secondary" icon="pi pi-building" (click)="agregarDuoc()">Agregar Duoc UC · Sede Alameda</button>
+      }
+      <button pButton type="button" icon="pi pi-plus" [disabled]="!disponible()" (click)="abrirNueva()">Agregar sede</button>
+    </div>
+  </div>
+
+  @if (mensaje(); as m) {
+    <p-message [severity]="m.tipo" [text]="m.texto" />
+  }
+
+  @if (!disponible()) {
+    <p-message
+      severity="warn"
+      text="Las sedes necesitan la migración 18 en Supabase (supabase/migrations/20261130_18_sedes_y_horarios_qr.sql). Ejecútala y recarga la página."
+    />
+  } @else if (cargando()) {
+    <p class="ayuda">Cargando sedes…</p>
+  } @else {
+    @if (zonasActivas().length > 0) {
+      <app-mapa-ubicacion [zonas]="zonasActivas()" [soloLectura]="true" [alto]="300" />
+    }
+
+    <ul class="lista">
+      @for (sede of sedes(); track sede.id) {
+        <li [class.inactiva]="!sede.activa">
+          <div class="datos">
+            <span class="nombre">
+              <i class="pi pi-map-marker"></i> {{ sede.nombre }}
+              @if (!sede.activa) {
+                <span class="estado">Inactiva</span>
+              }
+            </span>
+            <span class="detalle">{{ sede.direccion || 'Sin dirección escrita' }} · radio {{ sede.radio_m }} m</span>
+          </div>
+          <div class="acciones">
+            @if (confirmandoEliminar() === sede.id) {
+              <span class="pregunta">¿Eliminar?</span>
+              <button pButton type="button" severity="danger" size="small" (click)="eliminar(sede)">Sí, eliminar</button>
+              <button pButton type="button" severity="secondary" size="small" (click)="confirmandoEliminar.set(null)">No</button>
+            } @else {
+              <button pButton type="button" severity="secondary" size="small" icon="pi pi-pencil" (click)="abrirEdicion(sede)">Editar</button>
+              <button pButton type="button" severity="secondary" size="small" (click)="alternarActiva(sede)">
+                {{ sede.activa ? 'Desactivar' : 'Activar' }}
+              </button>
+              <button pButton type="button" severity="secondary" size="small" icon="pi pi-trash" aria-label="Eliminar" (click)="confirmandoEliminar.set(sede.id)"></button>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="vacia">Aún no hay sedes. Agrega la primera con su nombre y dirección.</li>
+      }
+    </ul>
+  }
+</div>
+
+<p-dialog
+  [header]="edicion()?.id ? 'Editar sede' : 'Agregar sede'"
+  [visible]="edicion() !== null"
+  (visibleChange)="$event || cerrar()"
+  [modal]="true"
+  [closable]="!guardando()"
+  appendTo="body"
+  [style]="{ width: '640px', maxWidth: '96vw' }"
+>
+  @if (edicion(); as e) {
+    <div class="form-sede">
+      <div class="campo">
+        <label for="sede-nombre">Nombre</label>
+        <input pInputText id="sede-nombre" maxlength="80" placeholder="Ej: Casa matriz, Sucursal Providencia" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)" />
+      </div>
+
+      <div class="campo">
+        <label for="sede-direccion">Dirección</label>
+        <div class="buscar">
+          <input
+            pInputText
+            id="sede-direccion"
+            maxlength="200"
+            placeholder="Ej: Av. Apoquindo 3000, Las Condes"
+            [ngModel]="e.direccion"
+            (ngModelChange)="cambiar('direccion', $event)"
+            (keydown.enter)="buscar()"
+          />
+          <button pButton type="button" icon="pi pi-search" [loading]="buscando()" [disabled]="buscando()" (click)="buscar()">Buscar</button>
+        </div>
+        <span class="ayuda">La app busca la dirección y pone el punto en el mapa. Si quedó un poco corrido, haz clic en el lugar exacto.</span>
+      </div>
+
+      @if (resultados().length > 1) {
+        <div class="resultados">
+          <span class="ayuda">Se encontraron varias coincidencias, elige la correcta:</span>
+          @for (r of resultados(); track r.descripcion) {
+            <button type="button" class="resultado" (click)="elegirResultado(r)">{{ r.descripcion }}</button>
+          }
+        </div>
+      }
+
+      <app-mapa-ubicacion [zonas]="zonaEdicion()" [alto]="300" (elegida)="moverPunto($event)" />
+
+      <div class="fila">
+        <div class="campo">
+          <label for="sede-radio">Radio</label>
+          <p-inputnumber inputId="sede-radio" [ngModel]="e.radio_m" (ngModelChange)="cambiarRadio($event)" [min]="50" [max]="5000" suffix=" m" />
+          <span class="ayuda">Distancia máxima al punto (50 a 5000 m). Se perdona el error del GPS (hasta 100 m).</span>
+        </div>
+        <button pButton type="button" severity="secondary" icon="pi pi-compass" [loading]="localizando()" [disabled]="localizando()" (click)="usarMiUbicacion()">
+          Usar mi ubicación actual
+        </button>
+      </div>
+
+      @if (!e.punto) {
+        <span class="ayuda">Busca la dirección o haz clic en el mapa para ubicar la sede.</span>
+      }
+
+      @if (errorDialogo(); as error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <div class="pie">
+        <button pButton type="button" severity="secondary" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+        <button pButton type="button" icon="pi pi-check" [loading]="guardando()" [disabled]="!puedeGuardar() || guardando()" (click)="guardar()">
+          Guardar sede
+        </button>
+      </div>
+    </div>
+  }
+</p-dialog>

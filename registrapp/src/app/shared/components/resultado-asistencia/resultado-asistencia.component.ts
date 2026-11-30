@@ -2,12 +2,16 @@ import { Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import type { AsistenciaError, DatosGeo, ResultadoRegistro } from '../../../core/services/asistencia.service';
-import type { UbicacionLeida } from '../../../core/services/ubicacion.service';
-import { MapaUbicacionComponent, type Punto } from '../../mapa-ubicacion/mapa-ubicacion.component';
+import type { ModoGeo, UbicacionLeida } from '../../../core/services/ubicacion.service';
+import { MapaUbicacionComponent, type Punto, type ZonaMapa } from '../../mapa-ubicacion/mapa-ubicacion.component';
 
-/** Mapa que se le muestra al alumno: la sede con su radio y dónde está él. */
+/** Mapa que se le muestra a quien registra: la zona permitida con su radio y dónde está él. */
 export interface MapaVista {
-  sede: Punto;
+  modo: ModoGeo;
+  /** Nombre de la zona: la sede usada o, en modo exacta, «Lugar del registro». */
+  nombre: string;
+  /** La zona lista para el mapa (se arma una sola vez para no redibujar en cada ciclo). */
+  zonas: ZonaMapa[];
   radioM: number;
   alumno: Punto | null;
   distanciaM: number | null;
@@ -18,12 +22,15 @@ export type ResultadoAsistenciaVista =
   | { tipo: 'exito'; estado: 'puntual' | 'tardanza'; horaTexto: string; grupoNombre?: string; asignaturaNombre?: string; mapa?: MapaVista }
   | { tipo: 'error'; mensaje: string; mapa?: MapaVista };
 
-/** El mapa solo se muestra en proximidad (el servidor envía la sede). En exacta no se revela dónde está el profesor. */
+/** Hay mapa siempre que el servidor envíe la zona permitida (proximidad o exacta). */
 export function mapaDeGeo(geo: DatosGeo | null | undefined, ubicacion: UbicacionLeida | undefined): MapaVista | undefined {
-  if (!geo?.sede) return undefined;
+  if (!geo?.zona) return undefined;
+  const nombre = geo.zona.nombre || (geo.modo === 'exacta' ? 'Lugar del registro' : 'Sede');
   return {
-    sede: { lat: geo.sede.lat, lng: geo.sede.lng },
-    radioM: geo.sede.radio_m,
+    modo: geo.modo,
+    nombre,
+    zonas: [{ lat: geo.zona.lat, lng: geo.zona.lng, radio: geo.zona.radio_m, etiqueta: nombre }],
+    radioM: geo.zona.radio_m,
     alumno: ubicacion ? { lat: ubicacion.lat, lng: ubicacion.lng } : null,
     distanciaM: geo.distancia_m
   };
@@ -53,8 +60,10 @@ export class ResultadoAsistenciaComponent {
 
   textoDistancia(m: MapaVista): string {
     const d = Math.round(m.distanciaM ?? 0);
+    const lugar = m.modo === 'exacta' ? 'del lugar donde se inició el registro' : `de ${m.nombre}`;
     return this.estaDentro(m)
-      ? `Estás a ${d} m del centro de la sede (permitido: ${m.radioM} m).`
-      : `Estás a ${d} m del centro de la sede; el máximo permitido es ${m.radioM} m.`;
+      ? `Estás a ${d} m ${lugar} (permitido: ${m.radioM} m).`
+      : `Estás a ${d} m ${lugar}; el máximo permitido es ${m.radioM} m.`;
   }
+
 }

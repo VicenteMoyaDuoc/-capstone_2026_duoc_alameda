@@ -30,7 +30,7 @@
                 <span class="etiqueta etiqueta--fuera"><i class="pi pi-exclamation-triangle"></i> Estás fuera del rango</span>
               }
             }
-            <app-mapa-ubicacion [lat]="m.sede.lat" [lng]="m.sede.lng" [radio]="m.radioM" [yo]="m.alumno" [alto]="220" [soloLectura]="true" />
+            <app-mapa-ubicacion [zonas]="m.zonas" [yo]="m.alumno" [alto]="240" [soloLectura]="true" />
             @if (m.distanciaM !== null) {
               <p class="distancia">{{ textoDistancia(m) }}</p>
             }
@@ -55,7 +55,7 @@
                 <span class="etiqueta etiqueta--fuera"><i class="pi pi-exclamation-triangle"></i> Estás fuera del rango</span>
               }
             }
-            <app-mapa-ubicacion [lat]="m.sede.lat" [lng]="m.sede.lng" [radio]="m.radioM" [yo]="m.alumno" [alto]="220" [soloLectura]="true" />
+            <app-mapa-ubicacion [zonas]="m.zonas" [yo]="m.alumno" [alto]="240" [soloLectura]="true" />
             @if (m.distanciaM !== null) {
               <p class="distancia">{{ textoDistancia(m) }}</p>
             }

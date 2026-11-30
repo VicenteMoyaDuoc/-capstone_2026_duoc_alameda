@@ -93,14 +93,14 @@
 
                 <p class="tiempo-sesion">Tiempo restante de la sesión: {{ textoRestanteSesion() }}</p>
 
-                <app-lista-asistencia [grupoId]="opcionActual()!.grupoId" [sesionId]="sesion()!.id" [modo]="modoLista()" (cerrada)="onListaCerrada()" />
+                <app-lista-asistencia [grupoId]="opcionActual()!.grupoId" [sesionId]="sesion()!.id" [modo]="modoLista()" [permitirManual]="true" (cerrada)="onListaCerrada()" />
               </div>
             }
             @case ('cerrada_resumen') {
               <div class="sesion-cerrada">
                 <p-message severity="info" text="Esta sesión ya terminó. Este es el resumen final." />
 
-                <app-lista-asistencia [grupoId]="opcionActual()!.grupoId" [sesionId]="sesion()!.id" [modo]="modoLista()" />
+                <app-lista-asistencia [grupoId]="opcionActual()!.grupoId" [sesionId]="sesion()!.id" [modo]="modoLista()" [permitirManual]="true" />
 
                 <p-button
                   [label]="'Iniciar nueva ' + terminologia.sesion().toLowerCase()"

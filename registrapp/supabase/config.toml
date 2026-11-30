@@ -14,3 +14,7 @@ verify_jwt = true
 
 [functions.registrar-asistencia]
 verify_jwt = true
+
+# Pantalla fija de QR automático: no lleva sesión de usuario; se autentica con la clave de su enlace.
+[functions.pantalla-qr]
+verify_jwt = false

@@ -200,3 +200,53 @@ describe('AsistenciaService — mapeo de errores a mensajes', () => {
     });
   });
 });
+
+describe('AsistenciaService · asistencia manual', () => {
+  function configurarRpc(resultado: { data: unknown; error: unknown }) {
+    const rpc = jasmine.createSpy('rpc').and.resolveTo(resultado);
+    TestBed.configureTestingModule({
+      providers: [{ provide: SupabaseService, useValue: { client: { rpc, functions: { invoke: jasmine.createSpy('invoke') } } } }]
+    });
+    return { servicio: TestBed.inject(AsistenciaService), rpc };
+  }
+
+  it('llama a registrar_asistencia_manual con el motivo sin espacios sobrantes', async () => {
+    const { servicio, rpc } = configurarRpc({ data: { estado: 'puntual' }, error: null });
+
+    await servicio.registrarManual('ses-1', 'usr-2', 'tardanza', '  Sin batería en el celular  ');
+
+    expect(rpc).toHaveBeenCalledOnceWith('registrar_asistencia_manual', {
+      p_sesion_id: 'ses-1',
+      p_usuario_id: 'usr-2',
+      p_estado: 'tardanza',
+      p_motivo: 'Sin batería en el celular'
+    });
+  });
+
+  it('muestra tal cual los mensajes propios de la función (RM0xx)', async () => {
+    const { servicio } = configurarRpc({
+      data: null,
+      error: { code: 'RM005', message: 'Esta persona ya tiene su asistencia registrada en esta clase.' }
+    });
+
+    await expectAsync(servicio.registrarManual('ses-1', 'usr-2', 'puntual', 'Motivo')).toBeRejectedWith(
+      jasmine.objectContaining({ code: 'RM005', message: 'Esta persona ya tiene su asistencia registrada en esta clase.' })
+    );
+  });
+
+  it('no muestra el detalle técnico de otros errores', async () => {
+    const { servicio } = configurarRpc({
+      data: null,
+      error: { code: '42501', message: 'permission denied for function registrar_asistencia_manual' }
+    });
+
+    try {
+      await servicio.registrarManual('ses-1', 'usr-2', 'puntual', 'Motivo');
+      fail('debía fallar');
+    } catch (error) {
+      expect(error).toEqual(jasmine.any(AsistenciaError));
+      expect((error as AsistenciaError).message).not.toContain('permission denied');
+    }
+  });
+});
+

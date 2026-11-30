@@ -51,6 +51,19 @@ export interface BaseDeDatosDev {
   sesiones_asistencia: Fila[];
   asistencias: Fila[];
   solicitudes: Fila[];
+  sedes: Fila[];
+  horarios_qr: Fila[];
+  pantallas_qr: Fila[];
+}
+
+/** Solo desarrollo: `localStorage.setItem('devGeoModo','exacta')` para probar otro modo de verificación de ubicación. */
+function geoModoDev(): 'off' | 'proximidad' | 'exacta' {
+  try {
+    const valor = localStorage.getItem('devGeoModo');
+    return valor === 'off' || valor === 'exacta' ? valor : 'proximidad';
+  } catch {
+    return 'proximidad';
+  }
 }
 
 /** Solo desarrollo: `localStorage.setItem('devTipo','corporativa')` para ver la app como empresa. */
@@ -222,7 +235,7 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
       tolerancia_min: 10,
       duracion_sesion_min: 60,
       qr_ttl_seg: 30,
-      geo_modo: 'proximidad',
+      geo_modo: geoModoDev(),
       sede_lat: -33.4489437,
       sede_lng: -70.6700844,
       radio_proximidad_m: 300,
@@ -400,7 +413,38 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
         solicitud(5, 'asignatura', uuid(2), ID_GRUPO.a, 'Orientación', 'aprobada', 9)
       ];
 
-  return { instituciones, grupos, asignaturas, bloques_horario, periodos_academicos: periodos, dias_no_lectivos: dias, planificaciones_clase, usuarios, sesiones_asistencia: sesiones, asistencias, solicitudes };
+  // Sedes: el colegio usa Duoc UC Alameda; la empresa, sus propias oficinas (nada de Duoc).
+  const sedes: Fila[] = corporativa
+    ? [
+        { id: uuid(9101), institucion_id: DEV_INSTITUCION_ID, nombre: 'Casa matriz · Las Condes', direccion: 'Av. Apoquindo 3000, Las Condes', lat: -33.4172, lng: -70.6014, radio_m: 300, activa: true, created_at: creado },
+        { id: uuid(9102), institucion_id: DEV_INSTITUCION_ID, nombre: 'Sucursal Santiago Centro', direccion: 'Huérfanos 1160, Santiago', lat: -33.4396, lng: -70.6536, radio_m: 250, activa: true, created_at: creado }
+      ]
+    : [
+        { id: uuid(9101), institucion_id: DEV_INSTITUCION_ID, nombre: 'Duoc UC · Sede Alameda', direccion: 'Av. España 8, Santiago', lat: -33.4489437, lng: -70.6700844, radio_m: 300, activa: true, created_at: creado }
+      ];
+  const horarios_qr: Fila[] = corporativa
+    ? [
+        { id: uuid(9201), institucion_id: DEV_INSTITUCION_ID, nombre: 'Entrada', dias: [1, 2, 3, 4, 5], hora_inicio: '08:30:00', duracion_min: 60, tolerancia_min: 10, sede_id: null, activo: true, created_at: creado },
+        { id: uuid(9202), institucion_id: DEV_INSTITUCION_ID, nombre: 'Turno tarde', dias: [1, 2, 3, 4, 5], hora_inicio: '14:00:00', duracion_min: 45, tolerancia_min: 5, sede_id: uuid(9102), activo: true, created_at: creado }
+      ]
+    : [];
+
+  return {
+    instituciones,
+    grupos,
+    asignaturas,
+    bloques_horario,
+    periodos_academicos: periodos,
+    dias_no_lectivos: dias,
+    planificaciones_clase,
+    usuarios,
+    sesiones_asistencia: sesiones,
+    asistencias,
+    solicitudes,
+    sedes,
+    horarios_qr,
+    pantallas_qr: []
+  };
 }
 
 /** Equivalente en memoria de las vistas SQL de supabase/migrations/20261010_07_vistas_reportes.sql. */

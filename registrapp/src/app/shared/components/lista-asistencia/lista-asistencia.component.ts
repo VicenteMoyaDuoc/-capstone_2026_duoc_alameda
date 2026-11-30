@@ -3,9 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { DialogModule } from 'primeng/dialog';
+import { MessageModule } from 'primeng/message';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AsistenciaRealtimeService, type AsistenciaRealtimeRow } from '../../../core/services/asistencia-realtime.service';
-import type { SesionAsistencia } from '../../../core/services/asistencia.service';
+import { AsistenciaError, AsistenciaService, type SesionAsistencia } from '../../../core/services/asistencia.service';
+import { TerminologiaService } from '../../../core/services/terminologia.service';
 
 export type ModoListaAsistencia = 'vivo' | 'estatico';
 type OrdenRoster = 'nombre' | 'estado';
@@ -16,7 +19,18 @@ interface FilaRoster {
   estado: 'puntual' | 'tardanza' | 'ausente';
   registrado_en: string | null;
   recienLlegado: boolean;
+  origen: 'qr' | 'manual' | null;
+  motivo: string | null;
 }
+
+/** Motivos frecuentes para marcar asistencia a mano; se puede escribir cualquier otro. */
+export const MOTIVOS_MANUALES = [
+  'Sin batería en el celular',
+  'Problema con el GPS o la ubicación',
+  'Problema con la cámara o el QR',
+  'Sin conexión a internet',
+  'Llegó con justificación'
+];
 
 const PRIORIDAD_ESTADO: Record<FilaRoster['estado'], number> = { puntual: 0, tardanza: 1, ausente: 2 };
 const DURACION_RESALTADO_MS = 3000;
@@ -29,7 +43,7 @@ const DURACION_RESALTADO_MS = 3000;
 @Component({
   selector: 'app-lista-asistencia',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, SelectButtonModule],
+  imports: [CommonModule, FormsModule, ButtonModule, SelectButtonModule, DialogModule, MessageModule],
   templateUrl: './lista-asistencia.component.html',
   styleUrl: './lista-asistencia.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -38,10 +52,14 @@ export class ListaAsistenciaComponent {
   private readonly supabase = inject(SupabaseService).client;
   private readonly realtime = inject(AsistenciaRealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly asistencia = inject(AsistenciaService);
+  readonly terminologia = inject(TerminologiaService);
 
   readonly grupoId = input.required<string>();
   readonly sesionId = input.required<string | null>();
   readonly modo = input<ModoListaAsistencia>('vivo');
+  /** Muestra «Marcar presente» junto a cada ausente (profesor de la clase o administrador). */
+  readonly permitirManual = input(false);
 
   readonly cerrada = output<void>();
 
@@ -52,6 +70,23 @@ export class ListaAsistenciaComponent {
     { label: 'Nombre', value: 'nombre' as OrdenRoster },
     { label: 'Estado', value: 'estado' as OrdenRoster }
   ];
+
+  // Asistencia manual
+  readonly motivosRapidos = MOTIVOS_MANUALES;
+  readonly opcionesEstado = [
+    { label: 'Llegó a tiempo', value: 'puntual' as const },
+    { label: 'Llegó tarde', value: 'tardanza' as const }
+  ];
+  readonly manualPara = signal<FilaRoster | null>(null);
+  readonly estadoManual = signal<'puntual' | 'tardanza'>('puntual');
+  readonly motivoManual = signal('');
+  readonly guardandoManual = signal(false);
+  readonly errorManual = signal<string | null>(null);
+  readonly avisoManual = signal<string | null>(null);
+  readonly motivoValido = computed(() => {
+    const largo = this.motivoManual().trim().length;
+    return largo >= 3 && largo <= 300;
+  });
 
   readonly estadoConexion = this.realtime.estadoConexion;
   readonly esVivo = computed(() => this.modo() === 'vivo' && this.sesionId() !== null);
@@ -118,7 +153,7 @@ export class ListaAsistenciaComponent {
 
     const [{ data: miembros }, { data: asistencias }] = await Promise.all([
       this.supabase.from('usuarios').select('id, nombre_completo').eq('grupo_id', grupoId).eq('rol', 'miembro').eq('activo', true),
-      this.supabase.from('asistencias').select('usuario_id, estado, registrado_en').eq('sesion_id', sesionId)
+      this.supabase.from('asistencias').select('usuario_id, estado, registrado_en, origen, motivo_manual').eq('sesion_id', sesionId)
     ]);
 
     const asistenciasPorUsuario = new Map((asistencias ?? []).map((a) => [a['usuario_id'] as string, a]));
@@ -130,7 +165,9 @@ export class ListaAsistenciaComponent {
         nombre_completo: m['nombre_completo'] as string,
         estado: (asistencia?.['estado'] as FilaRoster['estado']) ?? 'ausente',
         registrado_en: (asistencia?.['registrado_en'] as string) ?? null,
-        recienLlegado: false
+        recienLlegado: false,
+        origen: (asistencia?.['origen'] as FilaRoster['origen']) ?? null,
+        motivo: (asistencia?.['motivo_manual'] as string) ?? null
       };
     });
 
@@ -149,12 +186,44 @@ export class ListaAsistenciaComponent {
     }
 
     const copia = [...actuales];
-    copia[indice] = { ...copia[indice], estado: fila.estado, registrado_en: fila.registrado_en, recienLlegado: true };
+    copia[indice] = { ...copia[indice], estado: fila.estado, registrado_en: fila.registrado_en, recienLlegado: true, origen: fila.origen ?? null };
     this.filas.set(copia);
 
     setTimeout(() => {
       this.filas.set(this.filas().map((f) => (f.usuario_id === fila.usuario_id ? { ...f, recienLlegado: false } : f)));
     }, DURACION_RESALTADO_MS);
+  }
+
+  abrirManual(fila: FilaRoster): void {
+    this.manualPara.set(fila);
+    this.estadoManual.set('puntual');
+    this.motivoManual.set('');
+    this.errorManual.set(null);
+  }
+
+  cerrarManual(): void {
+    if (this.guardandoManual()) return;
+    this.manualPara.set(null);
+  }
+
+  async guardarManual(): Promise<void> {
+    const fila = this.manualPara();
+    const sesionId = this.sesionId();
+    if (!fila || !sesionId || !this.motivoValido() || this.guardandoManual()) return;
+
+    this.guardandoManual.set(true);
+    this.errorManual.set(null);
+    try {
+      await this.asistencia.registrarManual(sesionId, fila.usuario_id, this.estadoManual(), this.motivoManual());
+      this.guardandoManual.set(false);
+      this.manualPara.set(null);
+      this.avisoManual.set(`${fila.nombre_completo} quedó marcado como presente.`);
+      setTimeout(() => this.avisoManual.set(null), 4000);
+      await this.cargarCompleto();
+    } catch (error) {
+      this.guardandoManual.set(false);
+      this.errorManual.set(error instanceof AsistenciaError ? error.message : 'No se pudo registrar. Intenta nuevamente.');
+    }
   }
 
   private aplicarActualizacionSesion(fila: SesionAsistencia): void {

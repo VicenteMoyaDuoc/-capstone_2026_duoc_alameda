@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { UbicacionService, UbicacionError, type ModoGeo, type UbicacionLeida } from './ubicacion.service';
+import { glosaDe } from '../errores/catalogo-errores';
 
 export interface SesionAsistencia {
   id: string;
@@ -28,11 +29,11 @@ export interface RespuestaToken {
   token_expira_en: number;
 }
 
-/** Lo que devuelve el servidor sobre la ubicación (la sede solo viene en modo proximidad). */
+/** Lo que devuelve el servidor sobre la ubicación: la distancia y la zona permitida (sede o lugar del registro). */
 export interface DatosGeo {
   modo: ModoGeo;
   distancia_m: number | null;
-  sede?: { lat: number; lng: number; radio_m: number };
+  zona?: { lat: number; lng: number; radio_m: number; nombre?: string };
 }
 
 export interface ResultadoRegistro {
@@ -97,6 +98,24 @@ export class AsistenciaService {
 
   async cerrarSesion(sesionId: string): Promise<void> {
     await this.invocarSesion<{ servidor_ahora: number }>({ accion: 'cerrar', sesion_id: sesionId });
+  }
+
+  /**
+   * Profesor (o jefe de área) de la clase, o administrador: marca como presente a alguien que no pudo
+   * escanear el QR. El motivo es obligatorio y queda registrado quién lo hizo.
+   */
+  async registrarManual(sesionId: string, usuarioId: string, estado: 'puntual' | 'tardanza', motivo: string): Promise<void> {
+    const { error } = await this.supabase.rpc('registrar_asistencia_manual', {
+      p_sesion_id: sesionId,
+      p_usuario_id: usuarioId,
+      p_estado: estado,
+      p_motivo: motivo.trim()
+    });
+    if (error) {
+      // Los errores propios de la función (RM0xx) traen un mensaje pensado para mostrarse tal cual.
+      if (/^RM\d{3}$/.test(error.code ?? '')) throw new AsistenciaError(error.code, error.message);
+      throw new AsistenciaError('error_interno', glosaDe(error));
+    }
   }
 
   async registrarAsistencia(token: string): Promise<ResultadoRegistro> {
