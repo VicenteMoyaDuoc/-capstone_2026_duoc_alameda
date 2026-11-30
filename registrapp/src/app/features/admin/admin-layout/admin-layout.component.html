@@ -58,6 +58,11 @@
       <a routerLink="asistencia" routerLinkActive="activo" (click)="cerrarMenu()">
         <i class="pi pi-wifi"></i> Asistencia en vivo
       </a>
+      @if (!terminologia.esEducativa()) {
+        <a routerLink="qr-automatico" routerLinkActive="activo" (click)="cerrarMenu()">
+          <i class="pi pi-qrcode"></i> QR automático
+        </a>
+      }
       <a routerLink="reportes" routerLinkActive="activo" (click)="cerrarMenu()">
         <i class="pi pi-chart-bar"></i> Reportes
       </a>

@@ -6,6 +6,10 @@
     </div>
   }
 
+  @if (avisoManual(); as aviso) {
+    <p-message severity="success" [text]="aviso" />
+  }
+
   <header class="encabezado">
     <div class="contadores">
       <span class="contador"><strong>{{ presentes() }}</strong> de {{ total() }} presentes</span>
@@ -25,8 +29,16 @@
           <span class="estado-texto">
             {{ fila.estado === 'puntual' ? 'Presente (a tiempo)' : fila.estado === 'tardanza' ? 'Presente (tardanza)' : 'Ausente' }}
           </span>
+          @if (fila.origen === 'manual') {
+            <span class="etiqueta-manual" [title]="fila.motivo ? 'Motivo: ' + fila.motivo : 'Registrada a mano'">Manual</span>
+          }
           @if (fila.registrado_en) {
             <span class="hora">{{ fila.registrado_en | date: 'HH:mm' : 'America/Santiago' }}</span>
+          }
+          @if (permitirManual() && fila.estado === 'ausente') {
+            <button pButton type="button" class="boton-manual" severity="secondary" size="small" icon="pi pi-user-plus" (click)="abrirManual(fila)">
+              Marcar presente
+            </button>
           }
         </li>
       } @empty {
@@ -35,3 +47,63 @@
     </ul>
   }
 </div>
+
+<p-dialog
+  header="Registrar asistencia manual"
+  [visible]="manualPara() !== null"
+  (visibleChange)="$event || cerrarManual()"
+  [modal]="true"
+  [closable]="!guardandoManual()"
+  appendTo="body"
+  [style]="{ width: '460px', maxWidth: '94vw' }"
+>
+  @if (manualPara(); as fila) {
+    <div class="form-manual">
+      <p class="quien">
+        <strong>{{ fila.nombre_completo }}</strong> quedará presente en esta {{ terminologia.sesion().toLowerCase() }}, aunque no haya
+        escaneado el QR.
+      </p>
+
+      <div class="campo">
+        <span class="etiqueta-campo">¿Cómo llegó?</span>
+        <p-selectbutton
+          [options]="opcionesEstado"
+          [ngModel]="estadoManual()"
+          (ngModelChange)="estadoManual.set($event)"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+        />
+      </div>
+
+      <div class="campo">
+        <label for="motivo-manual">Motivo</label>
+        <div class="motivos-rapidos">
+          @for (motivo of motivosRapidos; track motivo) {
+            <button type="button" class="chip" [class.activo]="motivoManual() === motivo" (click)="motivoManual.set(motivo)">{{ motivo }}</button>
+          }
+        </div>
+        <textarea
+          id="motivo-manual"
+          rows="3"
+          maxlength="300"
+          placeholder="Elige un motivo o escribe otro"
+          [ngModel]="motivoManual()"
+          (ngModelChange)="motivoManual.set($event)"
+        ></textarea>
+        <span class="ayuda">Obligatorio. Queda registrado quién la marcó y por qué.</span>
+      </div>
+
+      @if (errorManual(); as error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <div class="acciones-manual">
+        <button pButton type="button" severity="secondary" [disabled]="guardandoManual()" (click)="cerrarManual()">Cancelar</button>
+        <button pButton type="button" icon="pi pi-check" [loading]="guardandoManual()" [disabled]="!motivoValido() || guardandoManual()" (click)="guardarManual()">
+          Marcar presente
+        </button>
+      </div>
+    </div>
+  }
+</p-dialog>

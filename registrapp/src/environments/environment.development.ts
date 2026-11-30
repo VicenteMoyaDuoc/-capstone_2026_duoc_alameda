@@ -10,6 +10,6 @@ export const environment = {
    * Clave de Google Maps JavaScript API (restringida por dominio). Si queda vacía, el mapa usa OpenStreetMap.
    */
   googleMapsApiKey: 'AIzaSyDqb0MuaGCdQYu1a16LMA56taDmGG_8nBo',
-  supabaseUrl: 'https://cyvkeqjakynfhludgrry.supabase.co',
-  supabaseKey: 'sb_publishable_31clcB9W8uV484i40v2yzw_KS3Num22'
+  supabaseUrl: 'https://glhpkcqbbefkpxacwgsy.supabase.co',
+  supabaseKey: 'sb_publishable_C9uOe-q18hO6SrJ_RfmN1A_8SUk5HoD'
 };

@@ -2,7 +2,7 @@
 // Ejecutar con: deno test supabase/functions/_shared/qr.test.ts
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { firmarToken, generarJti, verificarToken, type PayloadToken } from './qr.ts';
+import { firmarToken, generarJti, verificarToken, verificarTokenQr, type PayloadHorario, type PayloadToken } from './qr.ts';
 
 const SECRETO = 'secreto-de-prueba-de-al-menos-32-bytes-de-largo';
 const OTRO_SECRETO = 'otro-secreto-completamente-distinto-de-32-bytes';
@@ -91,3 +91,41 @@ function base64UrlCodificarJson(obj: unknown): string {
   for (const byte of bytes) binario += String.fromCharCode(byte);
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+
+function horarioDePrueba(overrides: Partial<PayloadHorario> = {}): PayloadHorario {
+  const ahora = Math.floor(Date.now() / 1000);
+  return { v: 2, hid: 'horario-1', occ: '2026-11-30', iat: ahora, exp: ahora + 60, jti: generarJti(), ...overrides };
+}
+
+Deno.test('QR de horario (v2) se firma y verifica', async () => {
+  const payload = horarioDePrueba();
+  const token = await firmarToken(payload, SECRETO);
+  assert(token.startsWith('v2.'));
+
+  const resultado = await verificarTokenQr(token, SECRETO);
+  assert(resultado.ok);
+  assertEquals(resultado.payload, payload);
+});
+
+Deno.test('QR de horario: no sirve donde se espera un QR de clase', async () => {
+  const token = await firmarToken(horarioDePrueba(), SECRETO);
+  const resultado = await verificarToken(token, SECRETO);
+  assert(!resultado.ok);
+  assertEquals(resultado.code, 'QR_INVALIDO');
+});
+
+Deno.test('QR de horario: fecha mal formada o versión cambiada se rechazan', async () => {
+  const malaFecha = await firmarToken(horarioDePrueba({ occ: '30-11-2026' }), SECRETO);
+  assert(!(await verificarTokenQr(malaFecha, SECRETO)).ok);
+
+  const token = await firmarToken(horarioDePrueba(), SECRETO);
+  const cambiado = 'v1' + token.slice(2);
+  assert(!(await verificarTokenQr(cambiado, SECRETO)).ok);
+});
+
+Deno.test('verificarTokenQr también acepta QR de clase (v1)', async () => {
+  const token = await firmarToken(payloadDePrueba(), SECRETO);
+  const resultado = await verificarTokenQr(token, SECRETO);
+  assert(resultado.ok && resultado.payload.v === 1);
+});
+

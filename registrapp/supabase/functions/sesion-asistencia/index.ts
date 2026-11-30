@@ -111,7 +111,7 @@ async function manejarIniciar(
 
   const { data: institucion } = await admin
     .from('instituciones')
-    .select('tolerancia_min, duracion_sesion_min, qr_ttl_seg, geo_modo, sede_lat, sede_lng, radio_proximidad_m, radio_exacto_m')
+    .select('tolerancia_min, duracion_sesion_min, qr_ttl_seg, geo_modo, radio_exacto_m')
     .eq('id', llamador.institucionId)
     .single();
 
@@ -135,8 +135,20 @@ async function manejarIniciar(
     return await respuestaSesionYaAbierta(sesionExistente, origin);
   }
 
-  // Regla de ubicación de esta clase. En modo "exacta" el centro es donde está el profesor ahora.
-  const geo = resolverGeoDeSesion(institucion as unknown as ConfigGeoInstitucion, ubicacion);
+  // Regla de ubicación de esta clase: estar en alguna de las sedes activas o, en modo "exacta",
+  // cerca de donde está ahora quien inicia (que a su vez debe estar en una sede).
+  const { data: sedes } = await admin
+    .from('sedes')
+    .select('nombre, lat, lng, radio_m')
+    .eq('institucion_id', llamador.institucionId)
+    .eq('activa', true)
+    .order('created_at');
+  const configGeo: ConfigGeoInstitucion = {
+    geo_modo: ((institucion['geo_modo'] as ConfigGeoInstitucion['geo_modo']) ?? 'off'),
+    radio_exacto_m: (institucion['radio_exacto_m'] as number) ?? 40,
+    sedes: (sedes ?? []) as ConfigGeoInstitucion['sedes']
+  };
+  const geo = resolverGeoDeSesion(configGeo, ubicacion);
   if (!geo.ok) {
     const modo = (institucion['geo_modo'] as ConfigGeoInstitucion['geo_modo']) ?? 'off';
     return jsonRespuesta(

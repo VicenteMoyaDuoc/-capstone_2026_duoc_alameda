@@ -3,8 +3,8 @@ import { z } from 'npm:zod@3';
 import { manejarPreflight } from '../_shared/cors.ts';
 import { jsonRespuesta, errorRespuesta } from '../_shared/respuesta.ts';
 import { clienteAdmin, obtenerUsuarioLlamador, registrarAuditoria, type UsuarioLlamador } from '../_shared/supabase-admin.ts';
-import { verificarToken } from '../_shared/qr.ts';
-import { datosGeoRespuesta, evaluarUbicacion, mensajeGeo, type ModoGeo, type PuntoReferencia } from '../_shared/geo.ts';
+import { verificarTokenQr } from '../_shared/qr.ts';
+import { datosGeoRespuesta, evaluarEnZonas, mensajeGeo, zonasDeSesion, type ModoGeo } from '../_shared/geo.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const esquemaEntrada = z.object({
@@ -115,22 +115,38 @@ Deno.serve(async (req) => {
   }
 
   const secreto = Deno.env.get('QR_SIGNING_SECRET')!;
-  const verificacion = await verificarToken(parseo.data.token, secreto);
+  const verificacion = await verificarTokenQr(parseo.data.token, secreto);
 
   if (!verificacion.ok) {
     const status = verificacion.code === 'QR_EXPIRADO' ? 410 : 400;
     return rechazar(admin, status, verificacion.code, llamador, {}, origin);
   }
 
-  const sesionId = verificacion.payload.sid;
+  const payload = verificacion.payload;
 
-  const { data: sesion } = await admin.from('sesiones_asistencia').select('*').eq('id', sesionId).maybeSingle();
+  // QR de clase (v1): apunta a una clase. QR de horario (v2, pantalla fija de una empresa): apunta al
+  // horario y al día, y se usa la jornada del departamento de quien escanea.
+  const { data: sesion } =
+    payload.v === 1
+      ? await admin.from('sesiones_asistencia').select('*').eq('id', payload.sid).maybeSingle()
+      : await admin
+          .from('sesiones_asistencia')
+          .select('*')
+          .eq('horario_id', payload.hid)
+          .eq('ocurrencia', payload.occ)
+          .eq('grupo_id', llamador.grupoId ?? '00000000-0000-0000-0000-000000000000')
+          .maybeSingle();
+
+  // Para la auditoría de rechazos: la clase encontrada o, si no hay, a qué apuntaba el QR.
+  const referenciaQr = payload.v === 1 ? { sesion_id: payload.sid } : { horario_id: payload.hid, ocurrencia: payload.occ };
 
   const ahora = new Date();
 
   if (!sesion || sesion['cerrada_en'] !== null || (sesion['expira_en'] as string) < ahora.toISOString()) {
-    return rechazar(admin, 409, 'SESION_CERRADA', llamador, { sesion_id: sesionId }, origin);
+    return rechazar(admin, 409, 'SESION_CERRADA', llamador, sesion ? { sesion_id: sesion['id'] } : referenciaQr, origin);
   }
+
+  const sesionId = sesion['id'] as string;
 
   if (sesion['grupo_id'] !== llamador.grupoId || sesion['institucion_id'] !== llamador.institucionId) {
     return rechazar(admin, 403, 'NO_PERTENECE', llamador, { sesion_id: sesionId }, origin);
@@ -147,13 +163,10 @@ Deno.serve(async (req) => {
     return respuestaYaRegistrado(admin, llamador, sesionId, asistenciaExistente['registrado_en'] as string, origin);
   }
 
-  // Ubicación: la regla quedó fijada en la sesión al iniciarla (proximidad a la sede, o exacta en la sala).
+  // Ubicación: la regla quedó fijada en la sesión al iniciarla (estar en alguna de las sedes, o exacta en la sala).
   const modoGeo = ((sesion['geo_modo'] as ModoGeo | null) ?? 'off') as ModoGeo;
-  const referencia: PuntoReferencia | null =
-    sesion['geo_lat'] !== null && sesion['geo_lat'] !== undefined && sesion['geo_lng'] !== null && sesion['geo_radio_m'] !== null
-      ? { lat: sesion['geo_lat'] as number, lng: sesion['geo_lng'] as number, radioM: sesion['geo_radio_m'] as number }
-      : null;
-  const veredicto = evaluarUbicacion(modoGeo, referencia, parseo.data.ubicacion);
+  const zonas = zonasDeSesion(sesion as Parameters<typeof zonasDeSesion>[0]);
+  const veredicto = evaluarEnZonas(modoGeo, zonas, parseo.data.ubicacion);
 
   if (!veredicto.ok) {
     if (veredicto.code === 'UBICACION_REQUERIDA') {
@@ -173,7 +186,7 @@ Deno.serve(async (req) => {
     });
     return jsonRespuesta(
       403,
-      { ok: false, code: veredicto.code, message: mensajeGeo(veredicto.code, modoGeo, 'alumno'), data: datosGeoRespuesta(modoGeo, referencia, veredicto.distanciaM) },
+      { ok: false, code: veredicto.code, message: mensajeGeo(veredicto.code, modoGeo, 'alumno'), data: datosGeoRespuesta(modoGeo, veredicto.zona, veredicto.distanciaM) },
       origin
     );
   }
@@ -236,7 +249,7 @@ Deno.serve(async (req) => {
         asignatura: asignaturaInfo,
         sesion: { id: sesion['id'] },
         // Para mostrarle al alumno el mapa y la distancia (null si la clase no pide ubicación).
-        geo: modoGeo === 'off' || !referencia ? null : datosGeoRespuesta(modoGeo, referencia, veredicto.distanciaM)
+        geo: modoGeo === 'off' || !veredicto.zona ? null : datosGeoRespuesta(modoGeo, veredicto.zona, veredicto.distanciaM)
       }
     },
     origin

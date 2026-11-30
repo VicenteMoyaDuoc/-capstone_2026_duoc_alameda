@@ -1,0 +1,186 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ayuda {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--rp-text-muted);
+}
+
+.cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rp-border);
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--rp-border);
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &.inactivo .nombre {
+      color: var(--rp-text-muted);
+    }
+  }
+
+  .vacia {
+    color: var(--rp-text-muted);
+    font-size: 14px;
+  }
+}
+
+.datos {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  .nombre {
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .estado {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    background: var(--rp-bg);
+    border: 1px solid var(--rp-border);
+  }
+
+  .detalle {
+    font-size: 13px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+
+  .pregunta {
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.pantallas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.crear {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  input {
+    flex: 1;
+    min-width: 200px;
+  }
+}
+
+.enlace-nuevo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: #eaf9d9;
+  border: 1px solid #b9e59a;
+
+  code {
+    font-size: 12.5px;
+    padding: 8px 10px;
+    background: var(--rp-surface);
+    border: 1px solid var(--rp-border);
+    overflow-wrap: anywhere;
+  }
+}
+
+.form-horario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 130px;
+
+    label,
+    .etiqueta {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input,
+    ::ng-deep .p-inputnumber,
+    ::ng-deep .p-inputnumber-input,
+    ::ng-deep .p-select {
+      width: 100%;
+    }
+  }
+
+  .fila {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pie {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+
+.dias {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+
+  .dia {
+    font: inherit;
+    font-weight: 700;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--rp-border);
+    background: var(--rp-surface);
+    cursor: pointer;
+
+    &.activo {
+      background: #2f6e13;
+      border-color: #2f6e13;
+      color: #fff;
+    }
+  }
+}

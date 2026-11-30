@@ -171,3 +171,14 @@ h4 {
     color: #b3261e;
   }
 }
+
+// Etiquetas del mapa de Google («Tú» y el nombre de cada sede): con sombra para leerse sobre el mapa y la imagen satelital.
+.rp-etiqueta-mapa {
+  text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000;
+  transform: translateY(6px);
+  white-space: nowrap;
+}
+
+.rp-etiqueta-mapa.rp-etiqueta-zona {
+  transform: translateY(-4px);
+}

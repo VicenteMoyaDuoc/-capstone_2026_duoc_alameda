@@ -21,16 +21,37 @@ export interface Punto {
   lng: number;
 }
 
-/** Dibuja la sede (punto + círculo del radio) y avisa dónde hace clic el usuario. */
+/** Zona permitida que se dibuja: un punto con su círculo y su nombre (por ejemplo, una sede). */
+export interface ZonaMapa extends Punto {
+  /** Radio del círculo en metros (null = solo el punto). */
+  radio: number | null;
+  etiqueta: string;
+}
+
+/** Dibuja las zonas (punto + círculo) y la posición de la persona, y avisa dónde hace clic el usuario. */
 interface Adaptador {
-  dibujar(sede: Punto | null, radioM: number | null, yo: Punto | null): void;
+  dibujar(zonas: ZonaMapa[], yo: Punto | null): void;
   destruir(): void;
 }
 
 type Proveedor = 'google' | 'osm';
 
-const COLOR = '#1d4ed8';
-const COLOR_YO = '#16a34a';
+// Colores que se distinguen tanto sobre el mapa de calles como sobre la imagen satelital.
+const COLOR = '#3b82f6';
+const COLOR_YO = '#22c55e';
+const COLOR_LINEA = '#facc15';
+
+interface OpcionesMapa {
+  alElegir: ((p: Punto) => void) | null;
+  /** true: abre con la imagen satelital (con nombres de calles); false: abre con el mapa de calles. */
+  satelite: boolean;
+}
+
+/** La zona más cercana a un punto (a la que se traza la línea desde «Tú»). */
+function masCercana(zonas: ZonaMapa[], p: Punto): ZonaMapa {
+  const d2 = (z: ZonaMapa) => (z.lat - p.lat) ** 2 + ((z.lng - p.lng) * Math.cos((p.lat * Math.PI) / 180)) ** 2;
+  return zonas.reduce((mejor, z) => (d2(z) < d2(mejor) ? z : mejor));
+}
 
 // ───────────────────────────── Google Maps (oficial) ─────────────────────────────
 
@@ -53,12 +74,13 @@ function cargarGoogleMaps(clave: string): Promise<void> {
   return googleListo;
 }
 
-async function crearGoogle(el: HTMLElement, alElegir: ((p: Punto) => void) | null): Promise<Adaptador> {
+async function crearGoogle(el: HTMLElement, { alElegir, satelite }: OpcionesMapa): Promise<Adaptador> {
   const { Map } = (await google.maps.importLibrary('maps')) as google.maps.MapsLibrary;
   const mapa = new Map(el, {
     center: SEDE_ALAMEDA,
     zoom: 16,
     mapTypeControl: true, // Mapa / Satélite
+    mapTypeId: satelite ? 'hybrid' : 'roadmap', // hybrid = satélite con nombres de calles
     streetViewControl: false,
     fullscreenControl: false,
     clickableIcons: false
@@ -69,77 +91,101 @@ async function crearGoogle(el: HTMLElement, alElegir: ((p: Punto) => void) | nul
     });
   }
 
-  let marcador: google.maps.Marker | null = null;
-  let circulo: google.maps.Circle | null = null;
-  let marcadorYo: google.maps.Marker | null = null;
-  let linea: google.maps.Polyline | null = null;
+  let objetos: { setMap(m: google.maps.Map | null): void }[] = [];
+  const limpiar = () => {
+    objetos.forEach((o) => o.setMap(null));
+    objetos = [];
+  };
 
   return {
-    dibujar(sede, radioM, yo) {
-      marcador?.setMap(null);
-      circulo?.setMap(null);
-      marcadorYo?.setMap(null);
-      linea?.setMap(null);
-      marcador = circulo = marcadorYo = linea = null;
-      if (yo) {
-        marcadorYo = new google.maps.Marker({
-          map: mapa,
-          position: yo,
-          title: 'Tú',
-          zIndex: 10,
-          label: { text: 'Tú', color: '#14532d', fontWeight: '700', fontSize: '13px' },
-          icon: {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 8,
-            fillColor: COLOR_YO,
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
+    dibujar(zonas, yo) {
+      limpiar();
+      const limites = new google.maps.LatLngBounds();
+
+      for (const z of zonas) {
+        objetos.push(
+          new google.maps.Marker({
+            map: mapa,
+            position: z,
+            title: z.etiqueta,
+            // El nombre de la sede queda escrito sobre el punto, legible sobre el mapa y sobre la imagen satelital.
+            label: { text: z.etiqueta, color: '#ffffff', fontWeight: '700', fontSize: '12px', className: 'rp-etiqueta-mapa rp-etiqueta-zona' },
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 7,
+              fillColor: COLOR,
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 2,
+              labelOrigin: new google.maps.Point(0, -2.8)
+            }
+          })
+        );
+        if (z.radio) {
+          const circulo = new google.maps.Circle({
+            map: mapa,
+            center: z,
+            radius: z.radio,
+            strokeColor: COLOR,
             strokeWeight: 3,
-            labelOrigin: new google.maps.Point(0, 3)
-          }
-        });
-      }
-      if (!sede) {
-        mapa.setCenter(yo ?? SEDE_ALAMEDA);
-        mapa.setZoom(yo ? 17 : 16);
-        return;
-      }
-      marcador = new google.maps.Marker({ map: mapa, position: sede, title: 'Sede' });
-      if (yo) {
-        linea = new google.maps.Polyline({
-          map: mapa,
-          path: [yo, sede],
-          strokeOpacity: 0,
-          clickable: false,
-          icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.8, strokeColor: '#475569', scale: 3 }, offset: '0', repeat: '12px' }]
-        });
-      }
-      if (radioM) {
-        circulo = new google.maps.Circle({
-          map: mapa,
-          center: sede,
-          radius: radioM,
-          strokeColor: COLOR,
-          strokeWeight: 2,
-          fillColor: COLOR,
-          fillOpacity: 0.12,
-          clickable: false
-        });
-        const limites = circulo.getBounds();
-        if (limites) {
-          if (yo) limites.extend(yo);
-          mapa.fitBounds(limites, 48);
+            fillColor: COLOR,
+            fillOpacity: 0.18,
+            clickable: false
+          });
+          objetos.push(circulo);
+          const b = circulo.getBounds();
+          if (b) limites.union(b);
+        } else {
+          limites.extend(z);
         }
-      } else {
-        mapa.setCenter(sede);
+      }
+
+      if (yo) {
+        objetos.push(
+          new google.maps.Marker({
+            map: mapa,
+            position: yo,
+            title: 'Tú',
+            zIndex: 10,
+            label: { text: 'Tú', color: '#ffffff', fontWeight: '800', fontSize: '13px', className: 'rp-etiqueta-mapa' },
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: COLOR_YO,
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 3,
+              labelOrigin: new google.maps.Point(0, 3)
+            }
+          })
+        );
+        limites.extend(yo);
+        if (zonas.length > 0) {
+          objetos.push(
+            new google.maps.Polyline({
+              map: mapa,
+              path: [yo, masCercana(zonas, yo)],
+              strokeOpacity: 0,
+              clickable: false,
+              icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: COLOR_LINEA, scale: 3 }, offset: '0', repeat: '12px' }]
+            })
+          );
+        }
+      }
+
+      if (limites.isEmpty()) {
+        mapa.setCenter(SEDE_ALAMEDA);
+        mapa.setZoom(13);
+      } else if (zonas.length === 1 && !zonas[0].radio && !yo) {
+        mapa.setCenter(zonas[0]);
         mapa.setZoom(17);
+      } else {
+        mapa.fitBounds(limites, { top: 72, right: 36, bottom: 36, left: 36 }); // arriba queda el selector Mapa/Satélite
       }
     },
     destruir() {
       google.maps.event.clearInstanceListeners(mapa);
-      marcador?.setMap(null);
-      circulo?.setMap(null);
-      marcadorYo?.setMap(null);
+      limpiar();
       el.innerHTML = '';
     }
   };
@@ -147,19 +193,25 @@ async function crearGoogle(el: HTMLElement, alElegir: ((p: Punto) => void) | nul
 
 // ───────────────────────────── OpenStreetMap (respaldo sin clave) ─────────────────────────────
 
-async function crearOsm(el: HTMLElement, alElegir: ((p: Punto) => void) | null): Promise<Adaptador> {
+async function crearOsm(el: HTMLElement, { alElegir, satelite }: OpcionesMapa): Promise<Adaptador> {
   const L = await import('leaflet');
   const mapa = L.map(el).setView([SEDE_ALAMEDA.lat, SEDE_ALAMEDA.lng], 16);
   const calles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-  }).addTo(mapa);
-  // Imágenes satelitales de Esri (sin clave); se elige con el selector de capas del mapa.
-  const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  });
+  // Imágenes satelitales de Esri (sin clave) con los nombres de calles y lugares encima.
+  const imagen = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
     attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics'
   });
-  L.control.layers({ Mapa: calles, Satélite: satelite }, undefined, { position: 'topright', collapsed: false }).addTo(mapa);
+  const nombres = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 19 }
+  );
+  const capaSatelite = L.layerGroup([imagen, nombres]);
+  (satelite ? capaSatelite : calles).addTo(mapa);
+  L.control.layers({ Mapa: calles, Satélite: capaSatelite }, undefined, { position: 'topright', collapsed: false }).addTo(mapa);
   if (alElegir) mapa.on('click', (e: Leaflet.LeafletMouseEvent) => alElegir({ lat: e.latlng.lat, lng: e.latlng.lng }));
 
   const capa = L.layerGroup().addTo(mapa);
@@ -167,25 +219,39 @@ async function crearOsm(el: HTMLElement, alElegir: ((p: Punto) => void) | null):
   observador.observe(el);
 
   return {
-    dibujar(sede, radioM, yo) {
+    dibujar(zonas, yo) {
       capa.clearLayers();
+      const limites = L.latLngBounds([]);
+
+      for (const z of zonas) {
+        L.circleMarker([z.lat, z.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: COLOR, fillOpacity: 1 })
+          .bindTooltip(z.etiqueta, { permanent: true, direction: 'top', offset: [0, -6] })
+          .addTo(capa);
+        if (z.radio) {
+          const circulo = L.circle([z.lat, z.lng], { radius: z.radio, color: COLOR, weight: 3, fillColor: COLOR, fillOpacity: 0.18 }).addTo(capa);
+          limites.extend(circulo.getBounds());
+        } else {
+          limites.extend([z.lat, z.lng]);
+        }
+      }
+
       if (yo) {
-        L.circleMarker([yo.lat, yo.lng], { radius: 8, color: '#ffffff', weight: 3, fillColor: COLOR_YO, fillOpacity: 1 }).bindTooltip('Tú', { permanent: true, direction: 'bottom', offset: [0, 6] }).addTo(capa);
+        L.circleMarker([yo.lat, yo.lng], { radius: 8, color: '#ffffff', weight: 3, fillColor: COLOR_YO, fillOpacity: 1 })
+          .bindTooltip('Tú', { permanent: true, direction: 'bottom', offset: [0, 6] })
+          .addTo(capa);
+        limites.extend([yo.lat, yo.lng]);
+        if (zonas.length > 0) {
+          const destino = masCercana(zonas, yo);
+          L.polyline([[yo.lat, yo.lng], [destino.lat, destino.lng]], { color: COLOR_LINEA, weight: 3, dashArray: '6 6', opacity: 1 }).addTo(capa);
+        }
       }
-      if (!sede) {
-        if (yo) mapa.setView([yo.lat, yo.lng], 17);
-        else mapa.setView([SEDE_ALAMEDA.lat, SEDE_ALAMEDA.lng], 16);
-        return;
-      }
-      L.circleMarker([sede.lat, sede.lng], { radius: 7, color: '#ffffff', weight: 2, fillColor: COLOR, fillOpacity: 1 }).bindTooltip('Sede', { permanent: true, direction: 'top', offset: [0, -6] }).addTo(capa);
-      if (yo) L.polyline([[yo.lat, yo.lng], [sede.lat, sede.lng]], { color: '#475569', weight: 2, dashArray: '6 6', opacity: 0.8 }).addTo(capa);
-      if (radioM) {
-        const circulo = L.circle([sede.lat, sede.lng], { radius: radioM, color: COLOR, weight: 2, fillColor: COLOR, fillOpacity: 0.12 }).addTo(capa);
-        const limites = circulo.getBounds();
-        if (yo) limites.extend([yo.lat, yo.lng]);
-        mapa.fitBounds(limites, { padding: [36, 36], maxZoom: 18 });
+
+      if (!limites.isValid()) {
+        mapa.setView([SEDE_ALAMEDA.lat, SEDE_ALAMEDA.lng], 13);
+      } else if (zonas.length === 1 && !zonas[0].radio && !yo) {
+        mapa.setView([zonas[0].lat, zonas[0].lng], 17);
       } else {
-        mapa.setView([sede.lat, sede.lng], 17);
+        mapa.fitBounds(limites, { paddingTopLeft: [36, 72], paddingBottomRight: [36, 36], maxZoom: 18 });
       }
     },
     destruir() {
@@ -198,14 +264,14 @@ async function crearOsm(el: HTMLElement, alElegir: ((p: Punto) => void) | null):
 type VentanaGoogle = Window & { gm_authFailure?: () => void };
 
 /**
- * Mapa de la sede. Usa Google Maps si `environment.googleMapsApiKey` está configurada (o si la clave falla,
- * vuelve a OpenStreetMap para que el mapa nunca quede en blanco).
+ * Mapa de una o varias sedes. Usa Google Maps si `environment.googleMapsApiKey` está configurada (o si la
+ * clave falla, vuelve al respaldo satelital de Esri/OpenStreetMap para que el mapa nunca quede en blanco).
  */
 @Component({
   selector: 'app-mapa-ubicacion',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div #contenedor class="mapa" role="img" [attr.aria-label]="'Mapa de la sede'" [attr.data-proveedor]="proveedor()" [style.height.px]="alto()"></div>`,
+  template: `<div #contenedor class="mapa" role="img" [attr.aria-label]="'Mapa de la ubicación'" [attr.data-proveedor]="proveedor()" [style.height.px]="alto()"></div>`,
   styles: `
     :host {
       display: block;
@@ -222,16 +288,16 @@ export class MapaUbicacionComponent implements AfterViewInit, OnDestroy {
   private readonly zona = inject(NgZone);
   private readonly contenedor = viewChild.required<ElementRef<HTMLElement>>('contenedor');
 
-  readonly lat = input<number | null>(null);
-  readonly lng = input<number | null>(null);
-  /** Radio del círculo en metros (opcional). */
-  readonly radio = input<number | null>(null);
+  /** Zonas permitidas: cada una con su punto, su radio y su nombre. */
+  readonly zonas = input<ZonaMapa[]>([]);
   /** Posición de la persona (punto verde "Tú"), opcional. */
   readonly yo = input<Punto | null>(null);
   /** Alto del mapa en píxeles. */
   readonly alto = input(320);
-  /** Si es true, el mapa solo se muestra (el clic no mueve la sede). */
+  /** Si es true, el mapa solo se muestra (el clic no emite `elegida`). */
   readonly soloLectura = input(false);
+  /** Vista con la que abre el mapa. Por defecto la satelital; el botón «Mapa» cambia a las calles. */
+  readonly vistaInicial = input<'satelite' | 'mapa'>('satelite');
   /** Se emite al hacer clic en el mapa. */
   readonly elegida = output<Punto>();
 
@@ -241,9 +307,7 @@ export class MapaUbicacionComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      this.lat();
-      this.lng();
-      this.radio();
+      this.zonas();
       this.yo();
       this.dibujar();
     });
@@ -273,17 +337,17 @@ export class MapaUbicacionComponent implements AfterViewInit, OnDestroy {
       try {
         // Si Google rechaza la clave (restricciones, facturación), avisa con esta función global.
         (window as VentanaGoogle).gm_authFailure = () => {
-          console.warn('[Mapa] Google rechazó la clave (restricciones, API no habilitada o facturación inactiva): se usa OpenStreetMap.');
+          console.warn('[Mapa] Google rechazó la clave (restricciones, API no habilitada o facturación inactiva): se usa el mapa satelital de respaldo.');
           void this.cambiarAOsm();
         };
         await cargarGoogleMaps(clave);
         if (this.destruido) return;
-        this.adaptador = await crearGoogle(el, this.soloLectura() ? null : this.alElegir);
+        this.adaptador = await crearGoogle(el, this.opciones());
         this.proveedor.set('google');
         this.dibujar();
         return;
       } catch (error) {
-        console.warn('[Mapa] No se pudo iniciar Google Maps, se usa OpenStreetMap:', error);
+        console.warn('[Mapa] No se pudo iniciar Google Maps, se usa el mapa satelital de respaldo:', error);
       }
     }
     await this.cambiarAOsm();
@@ -293,7 +357,7 @@ export class MapaUbicacionComponent implements AfterViewInit, OnDestroy {
     if (this.destruido || this.proveedor() === 'osm') return;
     this.adaptador?.destruir();
     this.adaptador = null;
-    this.adaptador = await crearOsm(this.contenedor().nativeElement, this.soloLectura() ? null : this.alElegir);
+    this.adaptador = await crearOsm(this.contenedor().nativeElement, this.opciones());
     if (this.destruido) {
       this.adaptador.destruir();
       this.adaptador = null;
@@ -303,10 +367,11 @@ export class MapaUbicacionComponent implements AfterViewInit, OnDestroy {
     this.dibujar();
   }
 
+  private opciones(): OpcionesMapa {
+    return { alElegir: this.soloLectura() ? null : this.alElegir, satelite: this.vistaInicial() === 'satelite' };
+  }
+
   private dibujar(): void {
-    const lat = this.lat();
-    const lng = this.lng();
-    const sede = lat !== null && lng !== null ? { lat, lng } : null;
-    this.adaptador?.dibujar(sede, this.radio(), this.yo());
+    this.adaptador?.dibujar(this.zonas(), this.yo());
   }
 }

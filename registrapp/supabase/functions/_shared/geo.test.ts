@@ -2,7 +2,18 @@
 // Ejecutar con: deno test supabase/functions/_shared/geo.test.ts
 
 import { assert, assertAlmostEquals, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { datosGeoRespuesta, distanciaM, evaluarUbicacion, resolverGeoDeSesion, type ConfigGeoInstitucion, type PuntoReferencia } from './geo.ts';
+import {
+  datosGeoRespuesta,
+  distanciaM,
+  evaluarEnZonas,
+  evaluarUbicacion,
+  geoParaHorario,
+  resolverGeoDeSesion,
+  zonasDeSesion,
+  type ConfigGeoInstitucion,
+  type PuntoReferencia,
+  type SedeConfig
+} from './geo.ts';
 
 // Duoc UC, sede Alameda (Av. España 8)
 const SEDE = { lat: -33.4489437, lng: -70.6700844 };
@@ -72,26 +83,37 @@ Deno.test('exacta: no se perdona el error del GPS (a diferencia de proximidad)',
   assert(!v.ok && v.code === 'FUERA_DE_RANGO');
 });
 
-const configBase: ConfigGeoInstitucion = {
-  geo_modo: 'off',
-  sede_lat: SEDE.lat,
-  sede_lng: SEDE.lng,
-  radio_proximidad_m: 300,
-  radio_exacto_m: 40
-};
+const ALAMEDA: SedeConfig = { nombre: 'Duoc UC · Sede Alameda', lat: SEDE.lat, lng: SEDE.lng, radio_m: 300 };
+// Segunda sede a ~5,5 km (Providencia), para probar varias sedes.
+const PROVIDENCIA: SedeConfig = { nombre: 'Sede Providencia', lat: -33.4255, lng: -70.6145, radio_m: 300 };
+
+const configBase: ConfigGeoInstitucion = { geo_modo: 'off', radio_exacto_m: 40, sedes: [ALAMEDA] };
+
+const SIN_GEO = { geo_modo: 'off', geo_lat: null, geo_lng: null, geo_radio_m: null, geo_zonas: null };
 
 Deno.test('sesión en modo off: no guarda punto', () => {
-  const r = resolverGeoDeSesion(configBase, undefined);
-  assertEquals(r, { ok: true, sesion: { geo_modo: 'off', geo_lat: null, geo_lng: null, geo_radio_m: null } });
+  assertEquals(resolverGeoDeSesion(configBase, undefined), { ok: true, sesion: SIN_GEO });
 });
 
-Deno.test('sesión en proximidad: el centro es la sede y no necesita ubicación del profesor', () => {
-  const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'proximidad' }, undefined);
-  assertEquals(r, { ok: true, sesion: { geo_modo: 'proximidad', geo_lat: SEDE.lat, geo_lng: SEDE.lng, geo_radio_m: 300 } });
+Deno.test('sesión en proximidad: guarda las sedes y no necesita ubicación del profesor', () => {
+  const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'proximidad', sedes: [ALAMEDA, PROVIDENCIA] }, undefined);
+  assertEquals(r, {
+    ok: true,
+    sesion: {
+      geo_modo: 'proximidad',
+      geo_lat: SEDE.lat,
+      geo_lng: SEDE.lng,
+      geo_radio_m: 300,
+      geo_zonas: [
+        { nombre: 'Duoc UC · Sede Alameda', lat: SEDE.lat, lng: SEDE.lng, radio_m: 300 },
+        { nombre: 'Sede Providencia', lat: -33.4255, lng: -70.6145, radio_m: 300 }
+      ]
+    }
+  });
 });
 
-Deno.test('sesión en proximidad sin sede configurada: no bloquea la clase', () => {
-  const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'proximidad', sede_lat: null, sede_lng: null }, undefined);
+Deno.test('sesión en proximidad sin sedes: no bloquea la clase', () => {
+  const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'proximidad', sedes: [] }, undefined);
   assert(r.ok && r.sesion.geo_modo === 'off');
 });
 
@@ -103,10 +125,10 @@ Deno.test('sesión exacta: exige la ubicación del profesor', () => {
 Deno.test('sesión exacta: el centro es donde está el profesor', () => {
   const profe = { ...alNorte(80), precision: 12 };
   const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'exacta' }, profe);
-  assertEquals(r, { ok: true, sesion: { geo_modo: 'exacta', geo_lat: profe.lat, geo_lng: profe.lng, geo_radio_m: 40 } });
+  assertEquals(r, { ok: true, sesion: { geo_modo: 'exacta', geo_lat: profe.lat, geo_lng: profe.lng, geo_radio_m: 40, geo_zonas: null } });
 });
 
-Deno.test('sesión exacta: profesor con GPS impreciso o fuera de la sede no puede iniciar', () => {
+Deno.test('sesión exacta: profesor con GPS impreciso o fuera de todas las sedes no puede iniciar', () => {
   const impreciso = resolverGeoDeSesion({ ...configBase, geo_modo: 'exacta' }, { ...alNorte(10), precision: 90 });
   assert(!impreciso.ok && impreciso.code === 'UBICACION_IMPRECISA');
 
@@ -114,13 +136,53 @@ Deno.test('sesión exacta: profesor con GPS impreciso o fuera de la sede no pued
   assert(!fuera.ok && fuera.code === 'FUERA_DE_RANGO');
 });
 
-Deno.test('datos para el mapa: en proximidad incluye la sede; en exacta no revela el punto del profesor', () => {
+Deno.test('sesión exacta: con varias sedes, el profesor puede iniciar desde cualquiera', () => {
+  const enProvidencia = { lat: PROVIDENCIA.lat + 0.0003, lng: PROVIDENCIA.lng, precision: 10 };
+  const r = resolverGeoDeSesion({ ...configBase, geo_modo: 'exacta', sedes: [ALAMEDA, PROVIDENCIA] }, enProvidencia);
+  assert(r.ok && r.sesion.geo_modo === 'exacta');
+});
+
+Deno.test('varias sedes: basta con estar en una; si no, se informa la más cercana', () => {
+  const zonas = [ALAMEDA, PROVIDENCIA].map((s) => ({ lat: s.lat, lng: s.lng, radioM: s.radio_m, nombre: s.nombre }));
+
+  const enProvidencia = evaluarEnZonas('proximidad', zonas, { lat: PROVIDENCIA.lat, lng: PROVIDENCIA.lng + 0.001, precision: 15 });
+  assert(enProvidencia.ok);
+  assertEquals(enProvidencia.zona?.nombre, 'Sede Providencia');
+
+  const cercaDeAlameda = evaluarEnZonas('proximidad', zonas, { ...alNorte(1500), precision: 15 });
+  assert(!cercaDeAlameda.ok && cercaDeAlameda.code === 'FUERA_DE_RANGO');
+  assertEquals(cercaDeAlameda.zona?.nombre, 'Duoc UC · Sede Alameda');
+
+  assertEquals(evaluarEnZonas('proximidad', [], undefined), { ok: true, distanciaM: null, zona: null });
+});
+
+Deno.test('jornada por horario: usa la sede del horario o todas; en exacta también exige sede', () => {
+  const config = { ...configBase, geo_modo: 'proximidad' as const, sedes: [ALAMEDA, PROVIDENCIA] };
+  assertEquals(geoParaHorario(config, PROVIDENCIA).geo_zonas, [{ nombre: 'Sede Providencia', lat: -33.4255, lng: -70.6145, radio_m: 300 }]);
+  assertEquals(geoParaHorario(config, null).geo_zonas?.length, 2);
+  assertEquals(geoParaHorario({ ...config, geo_modo: 'exacta' }, null).geo_modo, 'proximidad');
+  assertEquals(geoParaHorario({ ...config, geo_modo: 'off' }, null).geo_modo, 'off');
+});
+
+Deno.test('zonas de una clase: usa geo_zonas o, en clases antiguas, el punto único', () => {
+  assertEquals(zonasDeSesion({ geo_zonas: [{ nombre: 'A', lat: 1, lng: 2, radio_m: 300 }] }), [{ lat: 1, lng: 2, radioM: 300, nombre: 'A' }]);
+  assertEquals(zonasDeSesion({ geo_lat: 1, geo_lng: 2, geo_radio_m: 40, geo_modo: 'exacta' }), [{ lat: 1, lng: 2, radioM: 40, nombre: 'Lugar del registro' }]);
+  assertEquals(zonasDeSesion({}), []);
+});
+
+Deno.test('datos para el mapa: incluye la zona permitida en los dos modos y nada si la verificación está apagada', () => {
   const ref = { lat: -33.4489, lng: -70.6701, radioM: 300 };
   assertEquals(datosGeoRespuesta('proximidad', ref, 120), {
     modo: 'proximidad',
     distancia_m: 120,
-    sede: { lat: -33.4489, lng: -70.6701, radio_m: 300 }
+    zona: { lat: -33.4489, lng: -70.6701, radio_m: 300 }
   });
-  assertEquals(datosGeoRespuesta('exacta', ref, 12), { modo: 'exacta', distancia_m: 12 });
+  assertEquals(datosGeoRespuesta('exacta', { ...ref, radioM: 40 }, 12), {
+    modo: 'exacta',
+    distancia_m: 12,
+    zona: { lat: -33.4489, lng: -70.6701, radio_m: 40 }
+  });
   assertEquals(datosGeoRespuesta('proximidad', null, null), { modo: 'proximidad', distancia_m: null });
+  assertEquals(datosGeoRespuesta('proximidad', { ...ref, nombre: 'Sede Providencia' }, 50).zona?.nombre, 'Sede Providencia');
+  assertEquals(datosGeoRespuesta('off', ref, null), { modo: 'off', distancia_m: null });
 });

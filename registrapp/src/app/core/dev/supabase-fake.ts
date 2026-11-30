@@ -8,7 +8,7 @@ import { BaseDeDatosDev, Fila, ID_DEV_POR_ROL, calcularVista, crearBaseDeDatosDe
 import { bloquesChocan } from '../utils/horario';
 import { finDelPeriodo } from '../utils/calendario';
 // La misma lógica de ubicación que ejecutará la Edge Function real `registrar-asistencia`.
-import { datosGeoRespuesta, evaluarUbicacion, mensajeGeo, type ModoGeo, type PuntoReferencia, type Ubicacion } from '../../../../supabase/functions/_shared/geo';
+import { datosGeoRespuesta, evaluarEnZonas, mensajeGeo, type ModoGeo, type PuntoReferencia, type Ubicacion } from '../../../../supabase/functions/_shared/geo';
 
 interface Respuesta {
   data: unknown;
@@ -424,6 +424,43 @@ export function crearClienteFalso(): SupabaseClient {
         solicitud['resuelta_en'] = new Date().toISOString();
         return Promise.resolve({ data: asignaturaId, error: null });
       }
+      if (nombre === 'crear_pantalla_qr') {
+        const clave = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+        const id = crypto.randomUUID();
+        db.pantallas_qr.push({
+          id,
+          institucion_id: db.instituciones[0]['id'],
+          nombre: String(args?.['p_nombre'] ?? '').trim(),
+          activa: true,
+          creada_por: db.usuarios.find((u) => u['rol'] === 'administrador')?.['id'] ?? null,
+          ultimo_uso: null,
+          created_at: new Date().toISOString()
+        });
+        return Promise.resolve({ data: { id, clave }, error: null });
+      }
+      if (nombre === 'registrar_asistencia_manual') {
+        const sesion = db.sesiones_asistencia.find((x) => x['id'] === args?.['p_sesion_id']);
+        if (!sesion) return Promise.resolve({ data: null, error: { code: 'RM002', message: 'La clase no existe o no pertenece a tu institución.' } });
+        const motivo = String(args?.['p_motivo'] ?? '').trim();
+        if (motivo.length < 3) return Promise.resolve({ data: null, error: { code: 'RM004', message: 'Escribe el motivo (entre 3 y 300 caracteres).' } });
+        if (db.asistencias.some((a) => a['sesion_id'] === sesion['id'] && a['usuario_id'] === args?.['p_usuario_id'])) {
+          return Promise.resolve({ data: null, error: { code: 'RM005', message: 'Esta persona ya tiene su asistencia registrada en esta clase.' } });
+        }
+        const registrado = new Date().toISOString();
+        db.asistencias.push({
+          id: crypto.randomUUID(),
+          institucion_id: sesion['institucion_id'],
+          sesion_id: sesion['id'],
+          grupo_id: sesion['grupo_id'],
+          asignatura_id: sesion['asignatura_id'] ?? null,
+          usuario_id: args?.['p_usuario_id'],
+          estado: args?.['p_estado'],
+          origen: 'manual',
+          motivo_manual: motivo,
+          registrado_en: registrado
+        });
+        return Promise.resolve({ data: { registrado_en: registrado }, error: null });
+      }
       if (nombre === 'responder_solicitud') {
         const solicitud = db.solicitudes.find((x) => x['id'] === args?.['p_id']);
         if (!solicitud) return Promise.resolve({ data: null, error: { message: 'La solicitud no existe.' } });
@@ -484,19 +521,17 @@ export function crearClienteFalso(): SupabaseClient {
           // Simula el servidor: aplica la regla de ubicación de la institución de prueba (cualquier token sirve).
           const institucion = db.instituciones[0];
           const modo = (institucion['geo_modo'] ?? 'off') as ModoGeo;
-          const referencia: PuntoReferencia | null =
-            institucion['sede_lat'] != null && institucion['sede_lng'] != null
-              ? {
-                  lat: institucion['sede_lat'] as number,
-                  lng: institucion['sede_lng'] as number,
-                  radioM: ((modo === 'exacta' ? institucion['radio_exacto_m'] : institucion['radio_proximidad_m']) as number) ?? 300
-                }
-              : null;
-          const veredicto = evaluarUbicacion(modo, referencia, body['ubicacion'] as Ubicacion | undefined);
+          // Proximidad: cualquiera de las sedes activas. Exacta (simulada): el "lugar del registro" es la primera sede.
+          const activas = db.sedes.filter((x) => x['activa']);
+          const zonas: PuntoReferencia[] =
+            modo === 'exacta'
+              ? activas.slice(0, 1).map((x) => ({ lat: x['lat'] as number, lng: x['lng'] as number, radioM: (institucion['radio_exacto_m'] as number) ?? 40, nombre: 'Lugar del registro' }))
+              : activas.map((x) => ({ lat: x['lat'] as number, lng: x['lng'] as number, radioM: x['radio_m'] as number, nombre: x['nombre'] as string }));
+          const veredicto = evaluarEnZonas(modo, zonas, body['ubicacion'] as Ubicacion | undefined);
 
           if (!veredicto.ok) {
             return {
-              data: { ok: false, code: veredicto.code, message: mensajeGeo(veredicto.code, modo, 'alumno'), data: datosGeoRespuesta(modo, referencia, veredicto.distanciaM) },
+              data: { ok: false, code: veredicto.code, message: mensajeGeo(veredicto.code, modo, 'alumno'), data: datosGeoRespuesta(modo, veredicto.zona, veredicto.distanciaM) },
               error: null
             };
           }
@@ -510,7 +545,31 @@ export function crearClienteFalso(): SupabaseClient {
                 grupo: { id: grupo['id'], nombre: grupo['nombre'] },
                 asignatura: null,
                 sesion: { id: 'dev-sesion' },
-                geo: modo === 'off' || !referencia ? null : datosGeoRespuesta(modo, referencia, veredicto.distanciaM)
+                geo: modo === 'off' || !veredicto.zona ? null : datosGeoRespuesta(modo, veredicto.zona, veredicto.distanciaM)
+              }
+            },
+            error: null
+          };
+        }
+
+        if (nombre === 'pantalla-qr') {
+          // Simula una pantalla en horario: QR de prueba que vale para la simulación de registrar-asistencia.
+          const ahora = Date.now();
+          const institucion = db.instituciones[0];
+          if (!/^[0-9a-f]{48}$/.test(String(body['clave'] ?? ''))) {
+            return { data: { ok: false, code: 'pantalla_invalida', message: 'Este enlace de pantalla no es válido.' }, error: null };
+          }
+          return {
+            data: {
+              ok: true,
+              data: {
+                activo: true,
+                institucion: institucion['nombre'],
+                pantalla: 'Recepción (demostración)',
+                servidor_ahora: ahora,
+                horario: { nombre: 'Entrada', inicio: new Date(ahora - 10 * 60_000).toISOString(), fin: new Date(ahora + 50 * 60_000).toISOString(), tolerancia_min: 10 },
+                token: 'DEMO-HORARIO-' + Math.floor(ahora / 30_000),
+                token_expira_en: ahora + 30_000
               }
             },
             error: null

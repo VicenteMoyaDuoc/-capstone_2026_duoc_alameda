@@ -110,25 +110,69 @@ Detalle completo en [`CATALOGO-ERRORES.md`](CATALOGO-ERRORES.md).
 
 ## 6.8 Verificación de ubicación (sede Alameda de Duoc UC)
 
-Al registrar la asistencia con el QR se puede exigir que el alumno esté en el lugar. Dos modos, elegibles en **Institución → Verificación de ubicación** (además de "Desactivada"):
+Al registrar la asistencia con el QR se puede exigir que la persona esté en el lugar. Dos modos, elegibles en **Institución → Verificación de ubicación** (además de "Desactivada"):
 
 | Modo | Qué exige | Centro del círculo | Radio por defecto |
 |---|---|---|---|
-| **Proximidad** | Estar en la sede (el campus) | Las coordenadas de la sede | 300 m |
-| **Exacta** | Estar en la sala | Donde estaba el profesor al iniciar la clase | 40 m |
+| **Proximidad** | Estar en la sede (el recinto) | Las coordenadas de la sede | 300 m |
+| **Exacta** | Estar en el mismo lugar (sala u oficina) | Donde estaba el profesor o jefe de área al iniciar | 40 m |
 
 - **Sede Alameda precargada:** Av. España 8, Santiago (-33.4489437, -70.6700844, de OpenStreetMap). El botón "Usar sede Alameda" las carga; "Usar mi ubicación actual" toma el GPS (conviene hacerlo parado en la entrada). El script [`setup_geolocalizacion_alameda.sql`](supabase/setup_geolocalizacion_alameda.sql) deja la institución en modo proximidad con esas coordenadas.
-- **La validación la hace el servidor** (Edge Function `registrar-asistencia`), no el navegador. La regla se copia a cada clase al iniciarla, así que cambiar la configuración no altera clases ya abiertas.
-- **Proximidad** perdona el error del GPS del alumno (hasta 100 m). **Exacta** no lo perdona y rechaza a quien tenga una señal con más de 35 m de error ("acércate a una ventana e intenta de nuevo"). En exacta, el profesor debe tener el GPS activo al iniciar la clase y estar dentro de la sede.
+- **La validación la hace el servidor** (Edge Function `registrar-asistencia`), no el navegador. La regla se copia a cada clase al iniciarla: cambiar la configuración no altera clases ya abiertas (hay que cerrarlas e iniciar una nueva).
+- **Proximidad** perdona el error del GPS (hasta 100 m). **Exacta** no lo perdona y rechaza una señal con más de 35 m de error ("acércate a una ventana e intenta de nuevo"). En exacta, quien inicia la clase debe tener el GPS activo y estar dentro de la sede.
 - **Solo se pide permiso de ubicación cuando la clase lo exige**: la app intenta sin GPS y, si el servidor responde `UBICACION_REQUERIDA`, lee el GPS (esperando hasta 12 s en exacta para que se afine) y repite. En instituciones que no lo usan, el navegador nunca pregunta.
-- **Privacidad:** de cada asistencia solo se guarda la distancia al punto y la precisión del GPS; **no se guardan las coordenadas del alumno**.
-- Mensajes nuevos: ubicación requerida, ubicación imprecisa y fuera de rango (distinto para sede y sala). Un rechazo por ubicación queda en la auditoría con la distancia.
+- **Privacidad:** de cada asistencia solo se guarda la distancia al punto y la precisión del GPS; **no se guardan las coordenadas de la persona**.
+- **Textos para colegio y empresa:** los mensajes del servidor son neutros ("Estás lejos del lugar donde se inició el registro", "Para iniciar el registro de asistencia debes estar en la sede") y el panel de Institución usa la terminología de la cuenta (alumno/empleado, profesor/jefe de área, clase/jornada).
 - Si la sede o el modo no están configurados, **no se bloquea a nadie**. Si la migración 12 no se ha ejecutado, la pantalla Institución avisa y sigue guardando el resto de los datos.
-- Base de datos: [`20261114_12_geolocalizacion.sql`](supabase/migrations/20261114_12_geolocalizacion.sql). Código: [`geo.ts`](supabase/functions/_shared/geo.ts) (+ `geo.test.ts`, 17 pruebas), [`ubicacion.service.ts`](src/app/core/services/ubicacion.service.ts), [`asistencia.service.ts`](src/app/core/services/asistencia.service.ts) y la pantalla [`instituciones`](src/app/features/admin/instituciones/).
-- **Mapa en la pantalla Institución** ([`mapa-ubicacion`](src/app/shared/mapa-ubicacion/mapa-ubicacion.component.ts)): muestra la sede con su círculo de radio, y un clic en el mapa mueve la sede. Usa **Google Maps JavaScript API** si `googleMapsApiKey` está en `src/environments/environment*.ts`; con la clave vacía, o si Google la rechaza, usa **OpenStreetMap** (Leaflet, con selector Mapa/Satélite) y el mapa nunca queda en blanco. El servidor (`geo.ts` → `datosGeoRespuesta`) entrega la sede y la distancia al alumno solo en proximidad. Para activar Google: en Google Cloud Console crea un proyecto, activa la facturación y "Maps JavaScript API", crea una clave de API, restríngela por dominio (HTTP referrers: `localhost:4200/*` y tu dominio publicado) y a la API "Maps JavaScript API", y pégala en `googleMapsApiKey`. La clave va en el navegador, por eso la restricción por dominio es obligatoria.
-- **Mapa para el alumno** (proximidad): al registrar asistencia, el alumno ve una etiqueta «Estás dentro/fuera del rango», la sede con su círculo, un punto verde «Tú» con una línea punteada hacia la sede, y la distancia ("Estás a 127 m del centro de la sede; permitido: 300 m"), tanto si queda dentro como si queda fuera. Fuera del radio no se registra. En modo exacta no se muestra el mapa para no revelar dónde está el profesor. Solo el navegador del alumno conoce su posición: el servidor guarda únicamente la distancia.
-- **Probar sin servidor (modo desarrollo):** con `localStorage.setItem('devRolFalso','miembro')` el cliente de prueba simula `registrar-asistencia` con el mismo `geo.ts`. Abre `/asistir#t=DEMO` y cambia el GPS desde DevTools → Sensors → Location.
-- **Limitación:** un alumno puede simular su posición con apps de GPS falso y un navegador no puede detectarlo. Esta verificación reduce el fraude, no lo elimina; el QR que rota cada pocos segundos cubre el resto. Solo funciona en HTTPS (o localhost).
+- Base de datos: [`20261114_12_geolocalizacion.sql`](supabase/migrations/20261114_12_geolocalizacion.sql). Código: [`geo.ts`](supabase/functions/_shared/geo.ts) (+ `geo.test.ts`, 18 pruebas), [`ubicacion.service.ts`](src/app/core/services/ubicacion.service.ts), [`asistencia.service.ts`](src/app/core/services/asistencia.service.ts) y la pantalla [`instituciones`](src/app/features/admin/instituciones/).
+- **Limitación:** se puede simular la posición con apps de GPS falso y un navegador no puede detectarlo. Esta verificación reduce el fraude, no lo elimina; el QR que rota cada pocos segundos cubre el resto. Solo funciona en HTTPS (o localhost).
+
+### Mapa (Google Maps con respaldo satelital)
+Componente [`mapa-ubicacion`](src/app/shared/mapa-ubicacion/mapa-ubicacion.component.ts).
+- **Abre siempre en vista satélite** (con nombres de calles) en todas las pantallas: Institución del administrador y resultado de la asistencia, en cuentas de colegio y de empresa. El botón «Mapa» cambia a las calles.
+- **Google Maps JavaScript API** si `googleMapsApiKey` está en `src/environments/environment*.ts`. Con la clave vacía, o si Google la rechaza (por ejemplo, en un dominio no autorizado como el túnel de pruebas), usa **Leaflet** con la imagen satelital de Esri y los nombres de lugares encima: el mapa nunca queda en blanco ni pierde la vista satélite.
+- **Administrador:** ve la sede con su círculo; un clic en el mapa mueve la sede y el radio se redibuja al cambiarlo.
+- **Quien registra asistencia** ve, tanto si queda **dentro** como **fuera** del rango: la etiqueta «Estás dentro/fuera del rango», la zona permitida con su círculo, un punto verde «Tú», una línea amarilla hasta el centro y la distancia ("Estás a 127 m del centro de la sede; permitido: 300 m"). Fuera del radio no se registra.
+- **También en modo exacta:** el mapa muestra el «Lugar del registro» (donde se inició la clase) con su radio de 40 m. Es el mismo punto para todos los presentes.
+- El servidor envía la zona y la distancia con `datosGeoRespuesta` (en `geo.ts`), en ambos modos.
+- **Clave de Google:** en Google Cloud Console (proyecto con facturación activa) se habilita "Maps JavaScript API", se crea una clave y se restringe a **Sitios web** (`http://localhost:4200/*` y el dominio publicado) y a esa API. La clave queda visible en el navegador: la restricción es obligatoria y conviene una alerta de presupuesto.
+- **Probar sin servidor (modo desarrollo):** con `localStorage.setItem('devRolFalso','miembro')` el cliente de prueba simula `registrar-asistencia` con el mismo `geo.ts`. `localStorage.setItem('devTipo','corporativa')` cambia a empresa y `localStorage.setItem('devGeoModo','exacta')` cambia el modo. Abre `/asistir#t=DEMO` y cambia el GPS en DevTools → Sensors → Location.
+
+## 6.9 Asistencia manual (profesor o administrador)
+- **Quién:** el profesor o jefe de área a cargo de la clase, o un administrador. En la lista de asistencia (pantalla del profesor y «Asistencia en vivo» del administrador) cada ausente tiene **«Marcar presente»**.
+- **Cómo:** se elige si llegó a tiempo o tarde y se indica el **motivo** (obligatorio, de 3 a 300 caracteres, con atajos: sin batería, falla del GPS, falla de la cámara, sin internet, llegó con justificación). La fila queda con la etiqueta **«Manual»** y el motivo al pasar el mouse.
+- **Seguridad:** lo hace la función de base de datos `registrar_asistencia_manual` (migración [`20261130_17_asistencia_manual.sql`](supabase/migrations/20261130_17_asistencia_manual.sql)). Valida que quien marca esté a cargo de la clase, que la persona sea de ese curso o departamento, que no esté ya registrada y que haya motivo. Guarda quién la marcó (`registrada_por`) y el motivo (`motivo_manual`), y deja un evento `asistencia_manual` en la auditoría. Un alumno no puede marcarse a sí mismo. Usuarios sin sesión no pueden llamarla.
+- Sirve durante la clase y también después, para corregir.
+- Probado: en la base real (dentro de una transacción que se deshizo, sin dejar datos) y en el navegador, en escritorio y celular. 3 pruebas unitarias nuevas en [`asistencia.service.spec.ts`](src/app/core/services/asistencia.service.spec.ts).
+
+## 6.10 Servidor publicado y pruebas con datos reales (30-11-2026)
+- **Proyecto en uso para localhost:** `prueba-registrApp` (`glhpkcqbbefkpxacwgsy`), configurado en [`environment.development.ts`](src/environments/environment.development.ts).
+- **Base actualizada** con [`actualizar_base.sql`](supabase/actualizar_base.sql): junta las migraciones 09 a 12, 17 y 18 en una transacción y se puede volver a ejecutar sin riesgo (cada migración revisa lo que ya existe). Las migraciones 13 a 16 (paletas, horarios de clases, calendario académico y carga masiva, ver [`CAMBIOS-HORARIOS-Y-CALENDARIO.md`](CAMBIOS-HORARIOS-Y-CALENDARIO.md)) se ejecutan aparte, una vez y en orden. Se conservaron la institución y los usuarios que había. [`setup_nuevo_proyecto.sql`](supabase/setup_nuevo_proyecto.sql) también incluye todas las migraciones (hasta la 18), para proyectos nuevos.
+- **Verificación de ubicación activada** en «Colegio Demo Registrapp»: modo proximidad con la sede Alameda (300 m).
+- **Las 6 Edge Functions publicadas** con [`publicar-funciones.ps1`](supabase/publicar-funciones.ps1) (`.\supabase\publicar-funciones.ps1 -Proyecto <ref>`). El script crea `QR_SIGNING_SECRET` si no existe (no lo cambia si ya está, porque invalidaría los QR activos) y puede fijar `APP_URL`. Usa la herramienta oficial `supabase@3.4.0` con `--agent no` para iniciar sesión desde la terminal de VS Code.
+- **Probar con el celular:** el celular necesita HTTPS para la cámara y la ubicación, y un QR que apunte a una dirección que pueda abrir (no `localhost`). Se usa un **túnel temporal de Cloudflare** (`cloudflared tunnel --url http://localhost:4200`, con `ng serve --disable-host-check`) y se fija `APP_URL` con la dirección del túnel para que las funciones acepten esas llamadas. El profesor debe abrir la app **por la dirección del túnel**: el escáner solo acepta QR de la misma dirección donde está abierta la app ("Este código QR no corresponde a Registrapp").
+- **Cuentas:** los alumnos y profesores no se registran solos. Los crea el administrador en **Usuarios** (uno por uno o con carga masiva CSV/Excel), la app muestra una contraseña temporal una sola vez y la persona debe cambiarla al primer ingreso. **/registro** es solo para quien crea una institución nueva (queda como administrador). Cuentas de prueba: ver [`setup_usuarios_demo.sql`](supabase/setup_usuarios_demo.sql).
+- **Vercel preparado, sin publicar:** [`vercel.json`](vercel.json) y [`.vercelignore`](.vercelignore) dejan lista la publicación de la app; por ahora se prueba solo en localhost.
+
+## 6.11 Sedes con nombre y dirección (colegios y empresas)
+- Cada institución tiene **una o varias sedes**, cada una con **nombre, dirección, punto en el mapa y radio** (tabla `sedes`, migración [`20261130_18_sedes_y_horarios_qr.sql`](supabase/migrations/20261130_18_sedes_y_horarios_qr.sql)). En **Institución → Verificación de ubicación → Sedes** se agregan, editan, desactivan o eliminan ([`sedes.component`](src/app/features/admin/instituciones/sedes/)).
+- **Agregar una sede:** se escribe la dirección y «Buscar» la ubica con el buscador de OpenStreetMap (Nominatim; primero en Chile y luego en todo el mundo). Si hay varias coincidencias se elige una; el punto se ajusta con un clic en el mapa satelital, o con «Usar mi ubicación actual». Cada sede tiene su radio (50 a 5000 m).
+- **Empresas sin nada de Duoc:** la empresa ve solo sus sedes (por ejemplo «Casa matriz · Las Condes»). En colegios se ofrece el atajo «Agregar Duoc UC · Sede Alameda».
+- **Proximidad con varias sedes:** basta con estar en cualquiera de las sedes activas. Si se rechaza, el mensaje y el mapa nombran la sede más cercana ("Estás a 13453 m de Sucursal Santiago Centro"). Al registrar, el mapa muestra la sede usada con su nombre.
+- **Modo exacta:** quien inicia la clase debe estar en alguna de las sedes.
+- La sede que había antes (columnas `sede_lat`/`sede_lng` de `instituciones`) se migró como primera sede: «Duoc UC · Sede Alameda». Esas columnas quedan sin uso.
+- Servidor: `geo.ts` evalúa varias zonas (`evaluarEnZonas`) y cada clase guarda sus zonas en `sesiones_asistencia.geo_zonas`.
+
+## 6.12 QR automático por horario (solo empresas)
+- **Menú «QR automático»** (solo en cuentas de empresa, [`horarios-qr.component`](src/app/features/admin/horarios-qr/)):
+  - **Horarios:** nombre, días de la semana, hora de inicio, duración, tolerancia y sede (o cualquier sede activa). Se pueden pausar, editar o eliminar.
+  - **Pantallas de la entrada:** se crea una pantalla con un nombre y la app entrega su **enlace secreto una sola vez** (en la base solo queda el hash de la clave). Se puede desactivar o eliminar si el enlace se pierde.
+- **Pantalla QR** (`/pantalla`, [`pantalla.component`](src/app/features/pantalla/)): se abre una vez en una tablet o TV con el enlace y queda funcionando sola, **sin iniciar sesión**. A la hora programada muestra el QR grande (que rota solo), el nombre del horario y hasta qué hora está abierto; fuera de horario indica cuándo empieza el próximo. Mantiene la pantalla encendida, tiene botón de pantalla completa y se reconecta sola si se corta internet.
+- **Un solo QR para toda la empresa:** el QR apunta al horario y al día (QR de horario, `v2` en [`qr.ts`](supabase/functions/_shared/qr.ts)). Al abrirse el horario, la función [`pantalla-qr`](supabase/functions/pantalla-qr/index.ts) crea una jornada por departamento (una sola vez por día) y `registrar-asistencia` registra a cada empleado en la de su propio departamento. Puntual o tardanza se calcula desde la hora programada.
+- **Ubicación:** si la verificación está activa, la jornada exige estar en la sede del horario (o en cualquier sede activa). En modo exacta también se usa la sede, porque no hay un jefe cuya posición fije el centro.
+- **Horarios:** se calculan en hora de Chile (`America/Santiago`), con cambio de horario de verano/invierno y jornadas que cruzan la medianoche ([`horario.ts`](supabase/functions/_shared/horario.ts)).
+- **Seguridad:** la pantalla no tiene sesión de usuario (por eso `pantalla-qr` va con `verify_jwt = false`); se identifica con su clave, y solo funciona si la pantalla está activa y la institución es una empresa. La clave nunca llega al navegador del administrador después de crearla.
+- **Probado:** 8 pruebas de horarios, 4 nuevas del QR de horario y 4 de varias sedes; en el navegador (colegio y empresa, sedes, horarios, pantalla, empleado cerca y lejos); y contra el servidor real con una empresa temporal que se borró al terminar (abrió una sola jornada por departamento, con la regla de la sede, aunque la pantalla llamó dos veces).
 
 ## 7. Reportes por asignatura y nuevas vistas
 
@@ -149,34 +193,3 @@ Al registrar la asistencia con el QR se puede exigir que el alumno esté en el l
   total de cada curso, y "Persona × asignatura" es ahora "Por alumno".
 - **Exportación a Excel y PDF** ([`exportacion.service.ts`](src/app/core/services/exportacion.service.ts)): en cuentas educativas incluye el filtro de asignatura, un resumen por asignatura y la columna Asignatura; en empresas se omiten.
 - Cálculos nuevos en [`metricas-asistencia.ts`](src/app/core/utils/metricas-asistencia.ts): `agruparPorAsignatura`, `matrizPersonaAsignatura`, `serieDiaria`. El filtro se envía en [`reportes.service.ts`](src/app/core/services/reportes.service.ts).
-
----
-
-## Pendientes y cosas que conviene saber
-
-1. **Ejecutar cuatro migraciones en Supabase** (SQL Editor), en este orden:
-   [`20261112_09_reportes_por_asignatura.sql`](supabase/migrations/20261112_09_reportes_por_asignatura.sql)
-   (sin ella, filtrar por asignatura en Reportes da error) y
-   [`20261112_10_solicitudes_asignatura.sql`](supabase/migrations/20261112_10_solicitudes_asignatura.sql)
-   (sin ella, las pantallas de Solicitudes no funcionan) y
-   [`20261112_11_solicitudes_consultas.sql`](supabase/migrations/20261112_11_solicitudes_consultas.sql)
-   (sin ella, no existen los mensajes ni las respuestas) y
-   [`20261114_12_geolocalizacion.sql`](supabase/migrations/20261114_12_geolocalizacion.sql)
-   (sin ella no existe la verificación de ubicación). Luego, opcional,
-   [`setup_geolocalizacion_alameda.sql`](supabase/setup_geolocalizacion_alameda.sql) para dejar la sede Alameda configurada.
-2. **Publicar las 5 funciones** de `supabase/functions/`. Sin ellas no funcionan: crear usuarios,
-   crear la institución desde el onboarding, iniciar/cerrar sesiones de asistencia y registrar
-   asistencia por QR.
-3. **`environment.ts` (producción) y `supabase/config.toml`** siguen apuntando al proyecto original
-   de Supabase. Hay que actualizarlos antes de publicar.
-4. **Cómo se verificó.** El diseño y las vistas nuevas se revisaron con capturas en escritorio, tablet
-   y móvil usando los datos ficticios de desarrollo. **No se probó contra datos reales** de tu
-   Supabase ni se descargó un Excel o PDF real: la exportación compila, pero conviene probarla
-   una vez con datos.
-5. `npm install` reportó 83 vulnerabilidades en dependencias (3 críticas). No se tocó nada.
-6. `ng build` muestra avisos que ya existían o son esperables: tamaño de estilos del dashboard
-   (límite de aviso superado por 2.7 kB), y tres módulos que no son ESM (`pdfmake`, `qrcode`).
-   No hay errores.
-7. Los datos ficticios de `src/app/core/dev/` quedan incluidos en el código aunque no se usen
-   (pesan unos kB). Si se quiere quitarlos del build de producción, es un cambio aparte.
-5. **Clave de Google Maps** (`googleMapsApiKey` en `src/environments/`): está restringida a `localhost:4200`. Al publicar la app hay que agregar el dominio en Google Cloud → Credenciales → la clave → Sitios web; sin eso el mapa usa OpenStreetMap. Conviene tener una alerta de presupuesto en Facturación.

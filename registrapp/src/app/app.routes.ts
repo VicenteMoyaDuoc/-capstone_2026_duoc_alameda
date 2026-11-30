@@ -91,6 +91,10 @@ export const routes: Routes = [
       {
         path: 'reportes',
         loadComponent: () => import('./features/admin/reportes/reportes.component').then((m) => m.ReportesComponent)
+      },
+      {
+        path: 'qr-automatico',
+        loadComponent: () => import('./features/admin/horarios-qr/horarios-qr.component').then((m) => m.HorariosQrComponent)
       }
     ]
   },
@@ -118,6 +122,11 @@ export const routes: Routes = [
     data: { rol: 'responsable' },
     loadComponent: () =>
       import('./features/responsable/solicitudes/solicitudes.component').then((m) => m.SolicitudesResponsableComponent)
+  },
+  {
+    // Pantalla fija de la entrada (tablet o TV): sin iniciar sesión, se identifica con la clave de su enlace.
+    path: 'pantalla',
+    loadComponent: () => import('./features/pantalla/pantalla.component').then((m) => m.PantallaComponent)
   },
   {
     path: 'asistir',

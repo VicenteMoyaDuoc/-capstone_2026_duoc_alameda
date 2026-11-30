@@ -2,6 +2,7 @@
 // Firmado con HMAC-SHA256 (Web Crypto) y verificado con crypto.subtle.verify
 // (comparación de tiempo constante), nunca con ===.
 
+/** QR de una clase concreta (lo muestra el profesor o jefe de área). */
 export interface PayloadToken {
   v: 1;
   sid: string;
@@ -10,8 +11,28 @@ export interface PayloadToken {
   jti: string;
 }
 
+/**
+ * QR de un horario automático (pantalla fija de una empresa): no apunta a una clase sino al horario
+ * y al día; el servidor busca la jornada del departamento de quien escanea.
+ */
+export interface PayloadHorario {
+  v: 2;
+  hid: string;
+  /** Día de la jornada, AAAA-MM-DD (hora de Chile). */
+  occ: string;
+  iat: number;
+  exp: number;
+  jti: string;
+}
+
+export type PayloadQr = PayloadToken | PayloadHorario;
+
 export type ResultadoVerificacion =
   | { ok: true; payload: PayloadToken }
+  | { ok: false; code: 'QR_INVALIDO' | 'QR_EXPIRADO' };
+
+export type ResultadoVerificacionQr =
+  | { ok: true; payload: PayloadQr }
   | { ok: false; code: 'QR_INVALIDO' | 'QR_EXPIRADO' };
 
 const GRACIA_SEG = 5;
@@ -52,23 +73,34 @@ export function generarJti(): string {
   return base64UrlCodificar(bytes);
 }
 
-export async function firmarToken(payload: PayloadToken, secreto: string): Promise<string> {
+export async function firmarToken(payload: PayloadQr, secreto: string): Promise<string> {
   const payloadB64 = base64UrlCodificar(new Uint8Array(textoABytes(JSON.stringify(payload))));
   const clave = await importarClave(secreto);
   const firma = await crypto.subtle.sign('HMAC', clave, textoABytes(payloadB64));
   const firmaB64 = base64UrlCodificar(new Uint8Array(firma));
-  return `v1.${payloadB64}.${firmaB64}`;
+  return `v${payload.v}.${payloadB64}.${firmaB64}`;
 }
 
-export async function verificarToken(token: string, secreto: string): Promise<ResultadoVerificacion> {
+const esTexto = (x: unknown): x is string => typeof x === 'string';
+const esNumero = (x: unknown): x is number => typeof x === 'number';
+
+function payloadValido(version: string, p: Record<string, unknown>): boolean {
+  const comunes = esNumero(p['iat']) && esNumero(p['exp']) && esTexto(p['jti']);
+  if (version === 'v1') return p['v'] === 1 && esTexto(p['sid']) && comunes;
+  if (version === 'v2') return p['v'] === 2 && esTexto(p['hid']) && esTexto(p['occ']) && /^\d{4}-\d{2}-\d{2}$/.test(p['occ'] as string) && comunes;
+  return false;
+}
+
+/** Verifica cualquier QR (de clase v1 o de horario v2). */
+export async function verificarTokenQr(token: string, secreto: string): Promise<ResultadoVerificacionQr> {
   const partes = token.split('.');
-  if (partes.length !== 3 || partes[0] !== 'v1') {
+  if (partes.length !== 3 || (partes[0] !== 'v1' && partes[0] !== 'v2')) {
     return { ok: false, code: 'QR_INVALIDO' };
   }
 
-  const [, payloadB64, firmaB64] = partes;
+  const [version, payloadB64, firmaB64] = partes;
 
-  let payload: PayloadToken;
+  let payload: Record<string, unknown>;
   try {
     const json = new TextDecoder().decode(base64UrlDecodificar(payloadB64));
     payload = JSON.parse(json);
@@ -76,13 +108,7 @@ export async function verificarToken(token: string, secreto: string): Promise<Re
     return { ok: false, code: 'QR_INVALIDO' };
   }
 
-  if (
-    payload.v !== 1 ||
-    typeof payload.sid !== 'string' ||
-    typeof payload.iat !== 'number' ||
-    typeof payload.exp !== 'number' ||
-    typeof payload.jti !== 'string'
-  ) {
+  if (!payload || typeof payload !== 'object' || !payloadValido(version, payload)) {
     return { ok: false, code: 'QR_INVALIDO' };
   }
 
@@ -104,9 +130,17 @@ export async function verificarToken(token: string, secreto: string): Promise<Re
   }
 
   const ahoraSeg = Date.now() / 1000;
-  if (ahoraSeg > payload.exp + GRACIA_SEG) {
+  if (ahoraSeg > (payload['exp'] as number) + GRACIA_SEG) {
     return { ok: false, code: 'QR_EXPIRADO' };
   }
 
-  return { ok: true, payload };
+  return { ok: true, payload: payload as unknown as PayloadQr };
+}
+
+/** Verifica solo QR de clase (v1). */
+export async function verificarToken(token: string, secreto: string): Promise<ResultadoVerificacion> {
+  if (!token.startsWith('v1.')) return { ok: false, code: 'QR_INVALIDO' };
+  const resultado = await verificarTokenQr(token, secreto);
+  if (!resultado.ok) return resultado;
+  return { ok: true, payload: resultado.payload as PayloadToken };
 }

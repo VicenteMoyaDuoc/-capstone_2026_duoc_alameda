@@ -1,0 +1,211 @@
+<div class="encabezado">
+  <div>
+    <h1>QR automático</h1>
+    <p class="subtitulo">
+      A la hora programada el QR aparece solo en la pantalla de la entrada. Es uno para toda la empresa: cada
+      {{ terminologia.miembro().toLowerCase() }} queda registrado en su propio {{ terminologia.grupo().toLowerCase() }}.
+    </p>
+  </div>
+</div>
+
+@if (mensaje(); as m) {
+  <p-message [severity]="m.tipo" [text]="m.texto" />
+}
+
+@if (!terminologia.esEducativa()) {
+  @if (cargando()) {
+    <p class="ayuda">Cargando…</p>
+  } @else if (!disponible()) {
+    <p-message
+      severity="warn"
+      text="Esta sección necesita la migración 18 en Supabase (supabase/migrations/20261130_18_sedes_y_horarios_qr.sql). Ejecútala y recarga la página."
+    />
+  } @else {
+    <section class="panel">
+      <header class="panel-cab cabecera">
+        <div>
+          <h2>Horarios</h2>
+          <p>Días y horas en que se abre el registro. Fuera de ese horario, la pantalla muestra cuándo empieza el próximo.</p>
+        </div>
+        <button pButton type="button" icon="pi pi-plus" (click)="abrirNuevo()">Nuevo horario</button>
+      </header>
+      <div class="panel-cuerpo">
+        <ul class="lista">
+          @for (h of horarios(); track h.id) {
+            <li [class.inactivo]="!h.activo">
+              <div class="datos">
+                <span class="nombre">
+                  <i class="pi pi-clock"></i> {{ h.nombre }}
+                  @if (!h.activo) {
+                    <span class="estado">Pausado</span>
+                  }
+                </span>
+                <span class="detalle">
+                  {{ textoDias(h.dias) }} · {{ textoHorario(h) }} · tolerancia {{ h.tolerancia_min }} min · {{ nombreSede(h.sede_id) }}
+                </span>
+              </div>
+              <div class="acciones">
+                @if (confirmandoEliminar() === h.id) {
+                  <span class="pregunta">¿Eliminar?</span>
+                  <button pButton type="button" severity="danger" size="small" (click)="eliminarHorario(h)">Sí, eliminar</button>
+                  <button pButton type="button" severity="secondary" size="small" (click)="confirmandoEliminar.set(null)">No</button>
+                } @else {
+                  <button pButton type="button" severity="secondary" size="small" icon="pi pi-pencil" (click)="abrirEdicion(h)">Editar</button>
+                  <button pButton type="button" severity="secondary" size="small" (click)="alternarHorario(h)">{{ h.activo ? 'Pausar' : 'Activar' }}</button>
+                  <button pButton type="button" severity="secondary" size="small" icon="pi pi-trash" aria-label="Eliminar" (click)="confirmandoEliminar.set(h.id)"></button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="vacia">Aún no hay horarios. Crea uno, por ejemplo «Entrada», de lunes a viernes a las 08:30.</li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-cab">
+        <h2>Pantallas de la entrada</h2>
+        <p>
+          Una tablet o TV que muestra el QR. Se abre una vez con su enlace y queda funcionando sola, sin iniciar sesión. El enlace es
+          secreto: si se pierde o se filtra, desactiva la pantalla y crea otra.
+        </p>
+      </header>
+      <div class="panel-cuerpo pantallas">
+        <div class="crear">
+          <input
+            pInputText
+            maxlength="60"
+            placeholder="Nombre, por ejemplo «Recepción»"
+            aria-label="Nombre de la pantalla"
+            [ngModel]="nombrePantalla()"
+            (ngModelChange)="nombrePantalla.set($event)"
+            (keydown.enter)="crearPantalla()"
+          />
+          <button pButton type="button" icon="pi pi-desktop" [loading]="creandoPantalla()" [disabled]="nombrePantalla().trim().length < 2 || creandoPantalla()" (click)="crearPantalla()">
+            Crear pantalla
+          </button>
+        </div>
+
+        @if (enlaceNuevo(); as enlace) {
+          <div class="enlace-nuevo">
+            <strong>Enlace de la pantalla (se muestra una sola vez)</strong>
+            <code>{{ enlace }}</code>
+            <div class="acciones">
+              <button pButton type="button" icon="pi pi-copy" (click)="copiarEnlace()">{{ copiado() ? 'Copiado' : 'Copiar enlace' }}</button>
+              <a pButton severity="secondary" icon="pi pi-external-link" [href]="enlace" target="_blank" rel="noopener">Abrir aquí</a>
+              <button pButton type="button" severity="secondary" (click)="enlaceNuevo.set(null)">Listo, ya lo guardé</button>
+            </div>
+            <span class="ayuda">Ábrelo en la tablet o TV de la entrada y déjala encendida, idealmente en pantalla completa.</span>
+          </div>
+        }
+
+        <ul class="lista">
+          @for (p of pantallas(); track p.id) {
+            <li [class.inactivo]="!p.activa">
+              <div class="datos">
+                <span class="nombre">
+                  <i class="pi pi-desktop"></i> {{ p.nombre }}
+                  @if (!p.activa) {
+                    <span class="estado">Desactivada</span>
+                  }
+                </span>
+                <span class="detalle">
+                  {{ p.ultimo_uso ? 'Última conexión: ' + (p.ultimo_uso | date: 'dd-MM-yyyy HH:mm' : 'America/Santiago') : 'Aún no se ha conectado' }}
+                </span>
+              </div>
+              <div class="acciones">
+                @if (confirmandoEliminar() === p.id) {
+                  <span class="pregunta">¿Eliminar?</span>
+                  <button pButton type="button" severity="danger" size="small" (click)="eliminarPantalla(p)">Sí, eliminar</button>
+                  <button pButton type="button" severity="secondary" size="small" (click)="confirmandoEliminar.set(null)">No</button>
+                } @else {
+                  <button pButton type="button" severity="secondary" size="small" (click)="alternarPantalla(p)">{{ p.activa ? 'Desactivar' : 'Activar' }}</button>
+                  <button pButton type="button" severity="secondary" size="small" icon="pi pi-trash" aria-label="Eliminar" (click)="confirmandoEliminar.set(p.id)"></button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="vacia">Aún no hay pantallas.</li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+} @else {
+  <p-message severity="info" text="El QR automático por horario está disponible solo para cuentas de empresa. En un colegio, cada profesor inicia su clase y muestra el QR." />
+}
+
+<p-dialog
+  [header]="edicion()?.id ? 'Editar horario' : 'Nuevo horario'"
+  [visible]="edicion() !== null"
+  (visibleChange)="$event || cerrar()"
+  [modal]="true"
+  [closable]="!guardando()"
+  appendTo="body"
+  [style]="{ width: '520px', maxWidth: '96vw' }"
+>
+  @if (edicion(); as e) {
+    <div class="form-horario">
+      <div class="campo">
+        <label for="horario-nombre">Nombre</label>
+        <input pInputText id="horario-nombre" maxlength="60" placeholder="Ej: Entrada, Turno tarde" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)" />
+      </div>
+
+      <div class="campo">
+        <span class="etiqueta">Días</span>
+        <div class="dias">
+          @for (d of dias; track d.valor) {
+            <button type="button" class="dia" [class.activo]="e.dias.includes(d.valor)" [attr.aria-pressed]="e.dias.includes(d.valor)" [title]="d.largo" (click)="alternarDia(d.valor)">
+              {{ d.corto }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="fila">
+        <div class="campo">
+          <label for="horario-hora">Hora de inicio</label>
+          <input pInputText id="horario-hora" type="time" [ngModel]="e.hora_inicio" (ngModelChange)="cambiar('hora_inicio', $event)" />
+        </div>
+        <div class="campo">
+          <label for="horario-duracion">Duración</label>
+          <p-inputnumber inputId="horario-duracion" [ngModel]="e.duracion_min" (ngModelChange)="cambiar('duracion_min', $event ?? 0)" [min]="5" [max]="720" suffix=" min" />
+        </div>
+        <div class="campo">
+          <label for="horario-tolerancia">Tolerancia</label>
+          <p-inputnumber inputId="horario-tolerancia" [ngModel]="e.tolerancia_min" (ngModelChange)="cambiar('tolerancia_min', $event ?? 0)" [min]="0" [max]="120" suffix=" min" />
+        </div>
+      </div>
+      <span class="ayuda">
+        Desde la hora de inicio y durante la duración, la pantalla muestra el QR. Quien marca dentro de la tolerancia queda «a tiempo»;
+        después, con «tardanza».
+      </span>
+
+      <div class="campo">
+        <label for="horario-sede">Sede de la pantalla</label>
+        <p-select
+          inputId="horario-sede"
+          [options]="opcionesSede()"
+          optionLabel="nombre"
+          optionValue="id"
+          [ngModel]="e.sede_id"
+          (ngModelChange)="cambiar('sede_id', $event)"
+          appendTo="body"
+        />
+        <span class="ayuda">Si la verificación de ubicación está activa, se exige estar en esta sede (o en cualquiera de las activas).</span>
+      </div>
+
+      @if (errorDialogo(); as error) {
+        <p-message severity="error" [text]="error" />
+      }
+
+      <div class="pie">
+        <button pButton type="button" severity="secondary" [disabled]="guardando()" (click)="cerrar()">Cancelar</button>
+        <button pButton type="button" icon="pi pi-check" [loading]="guardando()" [disabled]="!puedeGuardar() || guardando()" (click)="guardar()">
+          Guardar horario
+        </button>
+      </div>
+    </div>
+  }
+</p-dialog>

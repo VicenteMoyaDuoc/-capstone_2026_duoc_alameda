@@ -1,0 +1,8 @@
+node_modules
+dist
+.angular
+out-tsc
+coverage
+e2e
+diseno
+*.mp4
