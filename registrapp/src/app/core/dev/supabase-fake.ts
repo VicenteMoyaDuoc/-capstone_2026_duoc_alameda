@@ -488,6 +488,37 @@ export function crearClienteFalso(): SupabaseClient {
       invoke: async (nombre: string, opciones?: { body?: Fila }): Promise<{ data: unknown; error: null }> => {
         const body = opciones?.body ?? {};
 
+        if (nombre === 'sesion-asistencia') {
+          // Simula iniciar, renovar y cerrar una clase, para que el profesor vea su QR.
+          const ahora = Date.now();
+          const ttl = (db.instituciones[0]['qr_ttl_seg'] as number) ?? 30;
+          const token = () => ({ token: 'DEMO-' + crypto.randomUUID().replace(/-/g, ''), servidor_ahora: ahora, token_expira_en: ahora + ttl * 1000 });
+
+          if (body['accion'] === 'iniciar') {
+            const grupo = db.grupos.find((g) => g['id'] === body['grupo_id']) ?? db.grupos[0];
+            const sesion: Fila = {
+              id: crypto.randomUUID(),
+              institucion_id: grupo['institucion_id'],
+              grupo_id: grupo['id'],
+              asignatura_id: body['asignatura_id'] ?? null,
+              creada_por: grupo['responsable_id'],
+              inicio: new Date(ahora).toISOString(),
+              expira_en: new Date(ahora + 60 * 60_000).toISOString(),
+              cerrada_en: null,
+              tolerancia_min: db.instituciones[0]['tolerancia_min'],
+              qr_ttl_seg: ttl
+            };
+            db.sesiones_asistencia.push(sesion);
+            return { data: { ok: true, data: { sesion, ...token() } }, error: null };
+          }
+          if (body['accion'] === 'cerrar') {
+            const sesion = db.sesiones_asistencia.find((x) => x['id'] === body['sesion_id']);
+            if (sesion) sesion['cerrada_en'] = new Date(ahora).toISOString();
+            return { data: { ok: true, data: { servidor_ahora: ahora } }, error: null };
+          }
+          return { data: { ok: true, data: token() }, error: null };
+        }
+
         if (nombre === 'crear-usuario') {
           const id = crypto.randomUUID();
           db.usuarios.push({

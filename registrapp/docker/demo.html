@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>registrApp · Demostración</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, 'Segoe UI', sans-serif; background: #16171c; color: #fff; line-height: 1.45; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 18px 48px; }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  h1 span { color: #c6f135; }
+  p { margin: 0 0 8px; color: #c9cbd6; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  button { font: inherit; text-align: left; padding: 14px 16px; background: #22242c; color: #fff; border: 1px solid #3a3c46; border-left: 4px solid #c6f135; cursor: pointer; }
+  button:hover, button:focus-visible { background: #2b2e38; }
+  button strong { display: block; font-size: 15px; }
+  button small { color: #a9abba; }
+  .nota { margin-top: 28px; font-size: 13px; border-top: 1px solid #3a3c46; padding-top: 14px; }
+  code { background: #22242c; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>registr<span>App</span> · demostración</h1>
+  <p>Registro de asistencia con QR y verificación de ubicación. Elige cómo entrar: no se necesitan cuentas y los datos son ficticios.</p>
+
+  <h2>Colegio</h2>
+  <div class="rejilla">
+    <button data-rol="administrador" data-tipo="educativa" data-ir="/admin/dashboard"><strong>Administrador</strong><small>Dashboard, sedes, cursos, usuarios, horarios y reportes</small></button>
+    <button data-rol="responsable" data-tipo="educativa" data-ir="/responsable"><strong>Profesor</strong><small>Inicia una clase y muestra el QR</small></button>
+    <button data-rol="miembro" data-tipo="educativa" data-ir="/miembro"><strong>Alumno</strong><small>Su asistencia, historial y escáner</small></button>
+  </div>
+
+  <h2>Empresa</h2>
+  <div class="rejilla">
+    <button data-rol="administrador" data-tipo="corporativa" data-ir="/admin/qr-automatico"><strong>Administrador</strong><small>Sedes y QR automático por horario</small></button>
+    <button data-rol="administrador" data-tipo="corporativa" data-ir="/pantalla#k=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"><strong>Pantalla de la entrada</strong><small>El QR que se muestra solo en una tablet o TV</small></button>
+    <button data-rol="responsable" data-tipo="corporativa" data-ir="/responsable"><strong>Jefe de área</strong><small>Inicia la jornada de su departamento</small></button>
+  </div>
+
+  <h2>Marcar asistencia (simula escanear el QR)</h2>
+  <div class="rejilla">
+    <button data-rol="miembro" data-tipo="educativa" data-geo="proximidad" data-ir="/asistir#t=DEMO"><strong>Alumno, con verificación de ubicación</strong><small>Usa tu ubicación real: fuera de la sede te rechaza y muestra el mapa satelital</small></button>
+    <button data-rol="miembro" data-tipo="educativa" data-geo="off" data-ir="/asistir#t=DEMO"><strong>Alumno, sin verificación</strong><small>Registra la asistencia directamente</small></button>
+  </div>
+
+  <div class="nota">
+    <p>Para simular que estás en la sede (Duoc UC Alameda): en Chrome, <code>Ctrl+Shift+I</code> → menú ⋮ → Más herramientas → Sensores → Ubicación → Otra: latitud <code>-33.4489</code>, longitud <code>-70.6700</code>, y vuelve a elegir la opción.</p>
+    <p>Los cambios que hagas viven en memoria y se pierden al recargar. Esta demostración no se conecta a la base de datos real. El mapa necesita internet.</p>
+  </div>
+</main>
+<script>
+  document.querySelectorAll('button[data-ir]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      localStorage.setItem('devRolFalso', b.dataset.rol);
+      localStorage.setItem('devTipo', b.dataset.tipo);
+      if (b.dataset.geo) localStorage.setItem('devGeoModo', b.dataset.geo);
+      else localStorage.removeItem('devGeoModo');
+      location.assign(b.dataset.ir);
+    });
+  });
+</script>
+</body>
+</html>

@@ -194,7 +194,9 @@ async function crearGoogle(el: HTMLElement, { alElegir, satelite }: OpcionesMapa
 // ───────────────────────────── OpenStreetMap (respaldo sin clave) ─────────────────────────────
 
 async function crearOsm(el: HTMLElement, { alElegir, satelite }: OpcionesMapa): Promise<Adaptador> {
-  const L = await import('leaflet');
+  // En la compilación optimizada Leaflet (CommonJS) llega dentro de `default`; en desarrollo, directo.
+  const modulo = await import('leaflet');
+  const L = (modulo as unknown as { default?: typeof Leaflet }).default ?? modulo;
   const mapa = L.map(el).setView([SEDE_ALAMEDA.lat, SEDE_ALAMEDA.lng], 16);
   const calles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,

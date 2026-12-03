@@ -1,0 +1,15 @@
+# Lo que NO se copia dentro de la imagen (rutas relativas a la carpeta registrapp).
+node_modules
+dist
+.angular
+out-tsc
+coverage
+.git
+.vscode
+.vercel
+.env*
+e2e
+diseno
+respaldos
+*.mp4
+*.log

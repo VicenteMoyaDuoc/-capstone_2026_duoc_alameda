@@ -1,0 +1,18 @@
+// Solo en la versión de demostración (Docker)
+.cinta-demo {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  padding: 4px 12px;
+  background: #fde68a;
+  color: #422006;
+  border: 1px solid #d97706;
+  text-decoration: none;
+}

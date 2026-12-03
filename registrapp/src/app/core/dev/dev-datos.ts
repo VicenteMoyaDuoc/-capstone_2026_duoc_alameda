@@ -540,8 +540,9 @@ export function rolFalsoActivo(): Rol | null {
   if (environment.devRolFalso) return environment.devRolFalso;
   try {
     const guardado = localStorage.getItem('devRolFalso');
-    return guardado === 'administrador' || guardado === 'responsable' || guardado === 'miembro' ? guardado : null;
+    if (guardado === 'administrador' || guardado === 'responsable' || guardado === 'miembro') return guardado;
   } catch {
-    return null;
+    // sin almacenamiento
   }
+  return environment.demo ? 'administrador' : null;
 }

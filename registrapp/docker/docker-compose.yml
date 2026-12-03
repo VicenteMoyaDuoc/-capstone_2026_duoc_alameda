@@ -1,0 +1,16 @@
+# registrApp — demostración con Docker. Guía completa en README.md (esta carpeta).
+#
+# Desde esta carpeta (registrapp/docker):
+#   Levantar:  docker compose up --build
+#   Abrir:     http://localhost:8080
+#   Detener:   Ctrl+C   (o  docker compose down)
+name: registrapp-demo
+
+services:
+  registrapp:
+    build:
+      context: ..                    # la carpeta registrapp (donde está el código)
+      dockerfile: docker/Dockerfile
+    image: registrapp-demo
+    ports:
+      - "8080:80"                    # puerto de tu equipo : puerto dentro del contenedor
