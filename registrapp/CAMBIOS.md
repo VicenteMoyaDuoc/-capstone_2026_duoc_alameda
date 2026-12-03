@@ -193,3 +193,10 @@ Componente [`mapa-ubicacion`](src/app/shared/mapa-ubicacion/mapa-ubicacion.compo
   total de cada curso, y "Persona × asignatura" es ahora "Por alumno".
 - **Exportación a Excel y PDF** ([`exportacion.service.ts`](src/app/core/services/exportacion.service.ts)): en cuentas educativas incluye el filtro de asignatura, un resumen por asignatura y la columna Asignatura; en empresas se omiten.
 - Cálculos nuevos en [`metricas-asistencia.ts`](src/app/core/utils/metricas-asistencia.ts): `agruparPorAsignatura`, `matrizPersonaAsignatura`, `serieDiaria`. El filtro se envía en [`reportes.service.ts`](src/app/core/services/reportes.service.ts).
+
+## 8. Docker (versión de demostración)
+- Para que cualquiera pueda levantar y ver la app: `cd registrapp/docker`, `docker compose up --build` y abrir **http://localhost:8080**. **Guía paso a paso:** [`docker/README.md`](docker/README.md).
+- Todo está en la carpeta [`docker/`](docker/): `Dockerfile` (compila con Node 22 y sirve con nginx), `docker-compose.yml`, `Dockerfile.dockerignore`, `nginx.conf`, `demo.html` (portada para elegir rol) y la guía.
+- Es una **demostración**: configuración de compilación `demo` ([`environment.demo.ts`](src/environments/environment.demo.ts)), datos ficticios en memoria, sin cuentas, sin conexión a Supabase y **sin claves** en la imagen. El cliente de demostración ahora simula también el QR del profesor.
+- **Corrección:** en la compilación optimizada el mapa de respaldo (Leaflet) fallaba (`i.map is not a function`); ya funciona en [`mapa-ubicacion.component.ts`](src/app/shared/mapa-ubicacion/mapa-ubicacion.component.ts).
+- `xlsx` quedó fijado en la versión 0.20.3 (antes apuntaba a "latest", lo que rompería la instalación al publicarse una versión nueva).

@@ -1,5 +1,7 @@
 export const environment = {
   production: true,
+  /** true solo en la versión de demostración (Docker): datos ficticios, sin cuentas. */
+  demo: false,
   /** Solo desarrollo: en producción SIEMPRE null (sin sesión falsa). */
   devRolFalso: null as 'administrador' | 'responsable' | 'miembro' | null,
   /**

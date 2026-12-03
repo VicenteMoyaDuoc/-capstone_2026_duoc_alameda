@@ -1,5 +1,7 @@
 export const environment = {
   production: false,
+  /** true solo en la versión de demostración (Docker): datos ficticios, sin cuentas. */
+  demo: false,
   /**
    * Solo para trabajar el front sin credenciales: simula una sesión con este rol.
    * Las consultas a Supabase seguirán devolviendo vacío (RLS exige sesión real).
