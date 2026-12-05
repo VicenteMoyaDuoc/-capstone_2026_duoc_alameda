@@ -4,7 +4,35 @@ Esta carpeta permite que **cualquier persona levante registrApp y la recorra en 
 
 registrApp es un sistema de **registro de asistencia con código QR** para colegios y empresas, con verificación de ubicación en el mapa.
 
-> **Es una demostración:** usa datos ficticios y simula el servidor dentro del navegador. No toca ninguna base de datos real.
+> **Es una demostración:** usa datos ficticios y un servidor simulado. No toca ninguna base de datos real.
+>
+> **¿Vas a mostrarla con celulares escaneando el QR?** Ve directo a [Día de la demostración](#día-de-la-demostración-celulares-en-la-red-local).
+
+---
+
+## ⚠️ El código QR: por qué en `localhost` no funciona y por qué se usará una red LAN
+
+**Si levantas la demostración solo con `docker compose up`, el QR no se puede escanear desde un celular.**
+
+- La app queda en `http://localhost:8080`, y **`localhost` significa «este mismo equipo»**. Si un celular escanea un QR con esa dirección, se busca a sí mismo y no encuentra nada.
+- Además, el celular solo permite usar la **cámara y la ubicación** en direcciones seguras (**HTTPS**).
+
+**Por eso, el día de la demostración se utilizará una red local (LAN):** el computador y los celulares se conectan a la misma red y la app se levanta con `levantar-lan.ps1`.
+
+| | Solo en el computador | Red local (LAN), para la demostración |
+|---|---|---|
+| Comando | `docker compose up --build` | `powershell -File .\levantar-lan.ps1` |
+| Dirección en el computador | `http://localhost:8080` | `http://localhost:8080` |
+| Dirección en los celulares | No pueden entrar | `https://IP-DEL-COMPUTADOR:8443` |
+| Contenido del QR | `localhost` | La IP del computador en la LAN |
+| ¿Se puede escanear con el celular? | **No** | **Sí** |
+| ¿La asistencia del celular aparece en el computador? | No | Sí, en unos segundos |
+
+Sin celulares igual se puede probar el registro, con los accesos **«marca asistencia»** de la pantalla de inicio.
+
+El paso a paso está en [Día de la demostración](#día-de-la-demostración-celulares-en-la-red-local).
+
+> Estado de las pruebas: el modo LAN se probó con celulares **simulados** en el navegador. Falta probarlo con un teléfono físico en la red que se usará.
 
 ---
 
@@ -51,7 +79,7 @@ Está lista cuando la terminal muestra que el contenedor `registrapp` arrancó y
 ### Paso 5 · Ábrela
 En el navegador: **http://localhost:8080**
 
-Aparece la **portada de la demostración**, donde eliges con qué rol entrar. No pide usuario ni contraseña.
+Aparece la **pantalla de inicio de registrApp**. En lugar de correo y contraseña hay una **lista de accesos**: arriba eliges **Empresa** (viene seleccionada) o **Colegio**, y debajo con quién entrar.
 
 ### Paso 6 · Detenerla
 En la terminal presiona `Ctrl + C`. Para borrar además el contenedor:
@@ -86,20 +114,36 @@ Todos se ejecutan **desde la carpeta `registrapp/docker`**.
 | `docker-compose.yml` | La receta para levantar todo con un comando: qué construir, nombre y puerto (`8080:80`). |
 | `Dockerfile` | Cómo se construye la imagen, en dos etapas (ver abajo). |
 | `Dockerfile.dockerignore` | Lo que **no** se copia a la imagen (`node_modules`, videos, archivos `.env`, etc.). |
-| `nginx.conf` | Configuración del servidor web: la raíz lleva a la portada y las demás direcciones las resuelve la app. |
-| `demo.html` | La portada para elegir el rol. |
+| `nginx.conf` | Configuración del servidor web: sirve la app por HTTP (8080) y HTTPS (8443). |
+| `servidor-demo.mjs` | Pequeño servidor que comparte los datos ficticios entre el computador y los celulares. |
+| `certificado.sh` | Crea el certificado HTTPS al arrancar (los celulares lo necesitan para cámara y ubicación). |
+| `levantar-lan.ps1` | Levanta todo para usarlo con celulares en la red local (detecta la IP del computador). |
 | `README.md` | Esta guía. |
 
 ### Cómo funciona por dentro
-1. **Etapa «compilar»** (`node:22-alpine`): instala las dependencias (`npm ci`) y compila la app con la configuración `demo` (`ng build --configuration demo`).
-2. **Etapa final** (`nginx:alpine`): copia solo el resultado compilado y lo sirve. La imagen final **no incluye el código fuente ni claves**.
-3. En la configuración `demo` (`src/environments/environment.demo.ts`) la app usa un **servidor simulado en memoria** (`src/app/core/dev/`) en lugar de Supabase.
+1. **Etapa «compilar»** (`node:22-alpine`): instala las dependencias y compila la app con la configuración `demo`.
+2. **Contenedor `registrapp`** (`nginx`): sirve la app compilada. La imagen **no incluye el código fuente ni claves**.
+3. **Contenedor `sincroniza`** (`node`): guarda en memoria los cambios y los reparte, para que lo que hace un dispositivo lo vean los demás (la app consulta cada pocos segundos por AJAX).
+4. En la configuración `demo` la app usa un **servidor simulado** (`src/app/core/dev/`) en lugar de Supabase.
 
 ---
 
 ## 5. Dónde ingresar y qué puedes hacer
 
-Entra siempre desde la portada **http://localhost:8080** y elige un botón. Para cambiar de rol usa la cinta amarilla de arriba: **«Demostración con datos ficticios · cambiar de rol»**.
+Todo parte en **http://localhost:8080** (pantalla de inicio). Para cambiar de persona usa la cinta amarilla de abajo a la derecha, **«cambiar de acceso»**, o el botón de cerrar sesión.
+
+### Lista de accesos
+| Cuenta | Acceso | Persona ficticia | Cómo obtiene su acceso en la app real |
+|---|---|---|---|
+| Empresa | Administrador | Admin Demo | Registra la empresa. |
+| Empresa | Pantalla de la entrada | (tablet o TV) | Con el enlace secreto que crea el administrador. |
+| Empresa | Jefe de área | Marta Soto | El administrador le crea la cuenta. |
+| Empresa | Empleado | Camila Fuentes | El administrador le crea la cuenta. |
+| Colegio | Administrador | Admin Demo | Registra el colegio. |
+| Colegio | Profesor | Marta Soto | El administrador le crea la cuenta. |
+| Colegio | Alumno | Camila Fuentes | El administrador le crea la cuenta. |
+
+En los dos tipos de cuenta hay además dos accesos para **marcar asistencia** (con y sin verificación de ubicación).
 
 ### Colegio · Administrador
 | Pantalla | Dirección | Qué hace |
@@ -132,33 +176,79 @@ Entra siempre desde la portada **http://localhost:8080** y elige un botón. Para
 | Asistencia | `/miembro/historial` | Asistencia por asignatura, faltas y registros. |
 
 ### Empresa
-| Botón de la portada | Dirección | Qué hace |
+| Acceso | Dirección | Qué hace |
 |---|---|---|
-| Administrador | `/admin/qr-automatico` | **QR automático:** horarios (días, hora, duración, tolerancia) y pantallas de la entrada. También Institución (sus sedes), Departamentos, Horarios y Reportes. |
+| Administrador | `/admin/dashboard` | Dashboard, Institución (sus sedes), Departamentos, Horarios, **QR automático** (horarios y pantallas) y Reportes. |
 | Pantalla de la entrada | `/pantalla` | El QR grande que aparece solo a la hora programada, para una tablet o TV. |
-| Jefe de área | `/responsable` | Iniciar la jornada de su departamento y mostrar el QR. |
+| Jefe de área | `/responsable` | Iniciar la jornada de su departamento, mostrar el QR y marcar presente a mano. |
+| Empleado | `/miembro` | Su asistencia, su horario y el escáner. |
 
 ### Marcar asistencia (simula escanear el QR)
-| Botón | Qué pasa |
+| Acceso | Qué pasa |
 |---|---|
-| Alumno, **con** verificación de ubicación | El navegador pide tu ubicación. En la sede: «¡Llegaste a tiempo!» y «Estás dentro del rango». Fuera: se rechaza y el mapa satelital muestra dónde estás y la distancia. |
-| Alumno, **sin** verificación | Registra directamente. |
+| **Con** ubicación | El navegador pide tu ubicación. En una sede: «¡Llegaste a tiempo!» y «Estás dentro del rango». Lejos: se rechaza y el mapa satelital muestra dónde estás y la distancia. |
+| **Sin** ubicación | Registra directamente. |
 
 #### Simular que estás en la sede
 1. En Chrome presiona `Ctrl + Shift + I`.
 2. Menú **⋮** del panel → **Más herramientas → Sensores**.
-3. En **Ubicación** elige **Otra…**: latitud `-33.4489`, longitud `-70.6700` (Duoc UC, sede Alameda).
-4. Vuelve a la portada y elige otra vez la opción. Para simular que estás lejos usa `-33.5300` y `-70.7500`.
+3. En **Ubicación** elige **Otra…**:
+   - Empresa (Casa matriz, Las Condes): latitud `-33.4172`, longitud `-70.6014`.
+   - Colegio (Duoc UC, sede Alameda): latitud `-33.4489`, longitud `-70.6700`.
+4. Vuelve a la lista de accesos y entra otra vez. Para simular que estás lejos usa `-33.5300` y `-70.7500`.
 
 ---
 
-## 6. Recorrido sugerido (5 minutos)
+## Día de la demostración: celulares en la red local
 
-1. **Administrador (colegio):** mira el Dashboard, entra a **Institución** y revisa la sede en el mapa.
-2. **Profesor:** **Iniciar clase** → aparece el QR. Marca presente a un alumno a mano.
-3. **Alumno con verificación:** prueba lejos (rechazo con mapa) y en la sede (registro correcto).
-4. **Empresa → Administrador:** revisa los horarios del QR automático.
-5. **Pantalla de la entrada:** así se vería el QR en una tablet.
+Con esto el computador muestra el QR, **los celulares lo escanean** y la asistencia aparece sola en la pantalla del profesor.
+
+### Antes (en tu casa, una vez)
+1. Levántalo con celulares (paso A) y haz una prueba completa con tu propio teléfono.
+2. Si el celular no abre la página, abre el puerto en el firewall de Windows. En **PowerShell como administrador**:
+   ```powershell
+   New-NetFirewallRule -DisplayName "registrApp demo" -Direction Inbound -Protocol TCP -LocalPort 8080,8443 -Action Allow -Profile Private
+   ```
+   La red debe estar marcada como **Privada** en Windows. Cuando termine la demostración, quítala:
+   ```powershell
+   Remove-NetFirewallRule -DisplayName "registrApp demo"
+   ```
+
+### El día
+**Red:** el computador y los celulares deben estar en la **misma red**. Las redes Wi-Fi de institutos suelen impedir que los equipos se vean entre sí: lo más seguro es usar tu propio router o la **zona Wi-Fi de un celular**, y conectar ahí el computador y los demás.
+
+**A. Levantar** (en la carpeta `registrapp\docker`):
+```powershell
+powershell -File .\levantar-lan.ps1
+```
+Muestra algo como `https://192.168.1.50:8443`. Si detectó otra IP, indícala: `-Ip 192.168.x.x` (la ves con `ipconfig`, «Dirección IPv4»). **Si cambias de red, vuelve a ejecutarlo.**
+
+**B. En el computador** abre **http://localhost:8080**. En la pantalla de inicio aparece la dirección y un **QR para los celulares**.
+
+**C. Cada celular** (una sola vez) escanea ese QR. El navegador advertirá que la conexión no es privada, porque el certificado lo crea tu propio computador:
+- Android (Chrome): **Configuración avanzada → Continuar al sitio**.
+- iPhone (Safari): **Mostrar detalles → visitar este sitio web**.
+
+**D. Poner la sede donde están** (si usas verificación de ubicación): en el computador entra como **Administrador → Institución → Sedes → Editar → Usar mi ubicación actual → Guardar**. Un computador calcula su posición con la red y puede equivocarse: revisa el punto en el mapa (haz clic para corregirlo) y, si hace falta, sube el radio (por ejemplo a 500 m). Hazlo **antes** de iniciar la clase.
+
+**E. Mostrar el proceso:**
+1. En el computador: **Profesor** (colegio) o **Jefe de área** (empresa) → elegir curso → **Iniciar clase**. Aparece el QR.
+2. En el celular: abrir la **cámara**, escanear el QR, tocar el enlace, **elegir tu nombre** y **permitir la ubicación**.
+3. El celular muestra el resultado con el mapa, y en el computador la persona pasa a **presente** en unos segundos.
+4. Muestra el rechazo: con la ubicación desactivada o lejos de la sede.
+5. Marca a alguien **a mano** y revisa **Asistencia en vivo** y **Reportes** como Administrador.
+
+Para empezar de cero: en la pantalla de inicio, **«Reiniciar los datos de la demostración»**.
+
+---
+
+## 6. Recorrido sugerido (5 minutos), viendo el proceso completo
+
+1. **Empresa → Administrador:** mira el Dashboard, la sede en **Institución** y los horarios en **QR automático**.
+2. **Pantalla de la entrada:** así ve el QR la gente al llegar.
+3. **Empleado marca asistencia con ubicación:** prueba lejos (rechazo con mapa) y en la sede (registro correcto).
+4. **Jefe de área:** **Iniciar jornada** → aparece el QR. Marca presente a alguien a mano.
+5. Cambia a **Colegio** y repite como Administrador, Profesor y Alumno.
 
 ---
 
@@ -195,10 +285,13 @@ Además, la base de datos tiene funciones para la **asistencia manual** (`regist
 
 ## 9. Límites de la demostración
 
-- Los datos viven en la memoria del navegador: **al recargar la página vuelven a como estaban**.
-- No hay inicio de sesión real ni correo.
-- El QR **no se puede escanear con un celular**, porque apunta a `localhost`. Usa las opciones «Marcar asistencia» de la portada.
+- Los datos son ficticios y se guardan en memoria: **al detener el contenedor (o reiniciar los datos) vuelven a como estaban**.
+- No hay inicio de sesión real ni correo. En una red compartida, cualquiera que abra la dirección puede entrar a la demostración.
+- El QR solo se puede escanear desde otro equipo si la levantas con `levantar-lan.ps1`.
+- Se necesita internet para ver las imágenes de los mapas y para buscar direcciones.
 - El mapa usa la imagen satelital de respaldo (no Google Maps), para no incluir claves en la imagen.
+
+---
 
 ## 10. Usar la aplicación real
 La versión conectada a una base de datos se explica en [`../CONECTAR-SUPABASE.md`](../CONECTAR-SUPABASE.md). El registro de cambios está en [`../CAMBIOS.md`](../CAMBIOS.md).

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { QRCodeModule } from 'angularx-qrcode';
 import { HorariosQrService, PantallaInvalidaError, type EstadoPantalla } from '../../core/services/horarios-qr.service';
+import { origenQr } from '../../core/utils/origen-qr';
 
 const CLAVE_GUARDADA = 'pantallaQr.clave';
 const ZONA = 'America/Santiago';
@@ -33,7 +34,7 @@ export class PantallaComponent {
 
   readonly qrUrl = computed(() => {
     const e = this.estado();
-    return e?.activo ? `${location.origin}/asistir#t=${e.token}` : '';
+    return e?.activo ? `${origenQr()}/asistir#t=${e.token}` : '';
   });
   readonly relojTexto = computed(() =>
     new Intl.DateTimeFormat('es-CL', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(this.ahora()))

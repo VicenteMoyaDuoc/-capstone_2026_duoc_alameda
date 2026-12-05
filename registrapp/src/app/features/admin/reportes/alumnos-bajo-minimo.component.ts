@@ -21,6 +21,7 @@ import {
   ETIQUETA_ESTADO,
   type FilaAlumnoAsistencia
 } from '../../../core/utils/asistencia-presentacion';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
 
 interface BloqueAsignatura {
   clave: string;
@@ -73,6 +74,12 @@ export class AlumnosBajoMinimoComponent {
     }))
   );
 
+  /** Se vuelve a calcular cada 60 s sin recargar la página. */
+  readonly auto = actualizacionAutomatica(async () => {
+    const grupoId = this.grupoId();
+    if (grupoId) await this.cargar(grupoId, this.asignaturaId(), true);
+  }, 60_000);
+
   constructor() {
     effect(() => {
       const grupoId = this.grupoId();
@@ -102,10 +109,13 @@ export class AlumnosBajoMinimoComponent {
     return fila.resumen.estado === 'riesgo' ? 'estado-tardanza' : fila.resumen.estado === 'bajo_minimo' ? 'estado-ausente' : '';
   }
 
-  private async cargar(grupoId: string, asignaturaId: string | null): Promise<void> {
+  private async cargar(grupoId: string, asignaturaId: string | null, silencioso = false): Promise<void> {
+    if (silencioso && this.cargando()) return;
     const numero = ++this.solicitud;
-    this.cargando.set(true);
-    this.error.set(null);
+    if (!silencioso) {
+      this.cargando.set(true);
+      this.error.set(null);
+    }
 
     try {
       if (!this.bloques) this.bloques = await this.horarios.cargar().catch(() => [] as BloqueDetallado[]);
@@ -153,8 +163,10 @@ export class AlumnosBajoMinimoComponent {
         .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
       this.resultado.set(bloques);
+      this.error.set(null);
     } catch (error) {
       if (numero !== this.solicitud) return;
+      if (silencioso) throw error;
       this.resultado.set([]);
       this.error.set(glosaDe(error));
     } finally {

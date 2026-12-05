@@ -8,6 +8,12 @@
   background: var(--rp-surface);
 }
 
+// en la demostración la lista de accesos puede ser más alta que la pantalla: se desplaza solo ese panel
+.panel-form:has(app-acceso-demo) {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
 // ───────────── panel de marca ─────────────
 
 .panel-marca {

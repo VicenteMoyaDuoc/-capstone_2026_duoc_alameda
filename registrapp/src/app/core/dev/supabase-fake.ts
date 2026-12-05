@@ -7,8 +7,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { BaseDeDatosDev, Fila, ID_DEV_POR_ROL, calcularVista, crearBaseDeDatosDev, rolFalsoActivo } from './dev-datos';
 import { bloquesChocan } from '../utils/horario';
 import { finDelPeriodo } from '../utils/calendario';
-// La misma lógica de ubicación que ejecutará la Edge Function real `registrar-asistencia`.
-import { datosGeoRespuesta, evaluarEnZonas, mensajeGeo, type ModoGeo, type PuntoReferencia, type Ubicacion } from '../../../../supabase/functions/_shared/geo';
+import { environment } from '../../../environments/environment';
+import { SincronizacionDemo, type NovedadDemo, type Tablas } from './sincronizacion-demo';
+import { pantallaQrDemo, registrarAsistenciaDemo, sesionAsistenciaDemo } from './asistencia-demo';
 
 interface Respuesta {
   data: unknown;
@@ -120,7 +121,8 @@ class Consulta implements PromiseLike<Respuesta> {
 
   constructor(
     private readonly db: BaseDeDatosDev,
-    private readonly tabla: string
+    private readonly tabla: string,
+    private readonly sync: SincronizacionDemo | null = null
   ) {}
 
   select(_columnas?: string, opciones?: { count?: string }): this {
@@ -213,7 +215,12 @@ class Consulta implements PromiseLike<Respuesta> {
     alExito?: ((valor: Respuesta) => R1 | PromiseLike<R1>) | null,
     alError?: ((motivo: unknown) => R2 | PromiseLike<R2>) | null
   ): PromiseLike<R1 | R2> {
-    return Promise.resolve().then(() => this.ejecutar()).then(alExito, alError);
+    const resultado: PromiseLike<Respuesta> = !this.sync
+      ? Promise.resolve().then(() => this.ejecutar())
+      : this.modo === 'select'
+        ? this.sync.traer().then(() => this.ejecutar())
+        : this.sync.ejecutar(() => this.ejecutar());
+    return resultado.then(alExito, alError);
   }
 
   private ejecutar(): Respuesta {
@@ -320,6 +327,34 @@ function crearCanalFalso(): Record<string, unknown> {
   return canal;
 }
 
+/** Canal «en vivo» de la demostración: avisa cuando llegan asistencias o cierres desde otro dispositivo. */
+function crearCanalDemo(sync: SincronizacionDemo): Record<string, unknown> {
+  const manejadores: { evento: string; tabla: string; filtro: string; avisar: (p: { new: Fila }) => void }[] = [];
+  let dejarDeEscuchar: (() => void) | null = null;
+  const canal: Record<string, unknown> = {
+    on: (_tipo: string, opciones: { event: string; table: string; filter?: string }, avisar: (p: { new: Fila }) => void) => {
+      manejadores.push({ evento: opciones.event, tabla: opciones.table, filtro: opciones.filter ?? '', avisar });
+      return canal;
+    },
+    subscribe: (alEstado?: (estado: string) => void) => {
+      dejarDeEscuchar = sync.escuchar(({ asistencias, sesiones }: NovedadDemo) => {
+        for (const m of manejadores) {
+          const [columna, valor] = m.filtro.split('=eq.');
+          const filas = m.tabla === 'asistencias' ? asistencias : sesiones.filter((x) => m.evento === 'UPDATE' && x['cerrada_en']);
+          filas.filter((f) => !valor || String(f[columna]) === valor).forEach((f) => m.avisar({ new: f }));
+        }
+      });
+      setTimeout(() => alEstado?.('SUBSCRIBED'));
+      return canal;
+    },
+    unsubscribe: () => {
+      dejarDeEscuchar?.();
+      return Promise.resolve('ok');
+    }
+  };
+  return canal;
+}
+
 /** La misma función que la migración 16: todo o nada, con las reglas de horario de siempre. */
 function cargarHorarioMasivo(db: BaseDeDatosDev, args?: Fila): { data: unknown; error: { message: string; code?: string } | null } {
   const items = (args?.['p_bloques'] as Fila[] | undefined) ?? [];
@@ -393,9 +428,12 @@ function cargarHorarioMasivo(db: BaseDeDatosDev, args?: Fila): { data: unknown; 
 
 export function crearClienteFalso(): SupabaseClient {
   const db = crearBaseDeDatosDev();
+  // En la demostración con Docker los datos se comparten entre dispositivos a través del servidor.
+  const sync = environment.demo ? new SincronizacionDemo(db as unknown as Tablas, () => db.instituciones[0]['tipo'] as 'educativa' | 'corporativa') : null;
+  sync?.iniciar();
 
   const cliente = {
-    from: (tabla: string) => new Consulta(db, tabla),
+    from: (tabla: string) => new Consulta(db, tabla, sync),
     rpc: (nombre: string, args?: Fila) => {
       if (nombre === 'resolver_solicitud') {
         const solicitud = db.solicitudes.find((x) => x['id'] === args?.['p_id']);
@@ -474,8 +512,11 @@ export function crearClienteFalso(): SupabaseClient {
       if (nombre === 'cargar_horario_masivo') return Promise.resolve(cargarHorarioMasivo(db, args));
       return Promise.resolve({ data: null, error: null });
     },
-    channel: () => crearCanalFalso(),
-    removeChannel: () => Promise.resolve('ok'),
+    channel: () => (sync ? crearCanalDemo(sync) : crearCanalFalso()),
+    removeChannel: (canal: { unsubscribe?: () => unknown }) => {
+      canal?.unsubscribe?.();
+      return Promise.resolve('ok');
+    },
     auth: {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
       getUser: () => Promise.resolve({ data: { user: null }, error: null }),
@@ -488,36 +529,9 @@ export function crearClienteFalso(): SupabaseClient {
       invoke: async (nombre: string, opciones?: { body?: Fila }): Promise<{ data: unknown; error: null }> => {
         const body = opciones?.body ?? {};
 
-        if (nombre === 'sesion-asistencia') {
-          // Simula iniciar, renovar y cerrar una clase, para que el profesor vea su QR.
-          const ahora = Date.now();
-          const ttl = (db.instituciones[0]['qr_ttl_seg'] as number) ?? 30;
-          const token = () => ({ token: 'DEMO-' + crypto.randomUUID().replace(/-/g, ''), servidor_ahora: ahora, token_expira_en: ahora + ttl * 1000 });
-
-          if (body['accion'] === 'iniciar') {
-            const grupo = db.grupos.find((g) => g['id'] === body['grupo_id']) ?? db.grupos[0];
-            const sesion: Fila = {
-              id: crypto.randomUUID(),
-              institucion_id: grupo['institucion_id'],
-              grupo_id: grupo['id'],
-              asignatura_id: body['asignatura_id'] ?? null,
-              creada_por: grupo['responsable_id'],
-              inicio: new Date(ahora).toISOString(),
-              expira_en: new Date(ahora + 60 * 60_000).toISOString(),
-              cerrada_en: null,
-              tolerancia_min: db.instituciones[0]['tolerancia_min'],
-              qr_ttl_seg: ttl
-            };
-            db.sesiones_asistencia.push(sesion);
-            return { data: { ok: true, data: { sesion, ...token() } }, error: null };
-          }
-          if (body['accion'] === 'cerrar') {
-            const sesion = db.sesiones_asistencia.find((x) => x['id'] === body['sesion_id']);
-            if (sesion) sesion['cerrada_en'] = new Date(ahora).toISOString();
-            return { data: { ok: true, data: { servidor_ahora: ahora } }, error: null };
-          }
-          return { data: { ok: true, data: token() }, error: null };
-        }
+        if (nombre === 'sesion-asistencia') return sesionAsistenciaDemo(db, body);
+        if (nombre === 'registrar-asistencia') return registrarAsistenciaDemo(db, body);
+        if (nombre === 'pantalla-qr') return pantallaQrDemo(db, body);
 
         if (nombre === 'crear-usuario') {
           const id = crypto.randomUUID();
@@ -548,65 +562,6 @@ export function crearClienteFalso(): SupabaseClient {
           return { data: { ok: true, data: body['accion'] === 'resetear_password' ? { password_temporal: 'Temporal-Dev-123' } : undefined }, error: null };
         }
 
-        if (nombre === 'registrar-asistencia') {
-          // Simula el servidor: aplica la regla de ubicación de la institución de prueba (cualquier token sirve).
-          const institucion = db.instituciones[0];
-          const modo = (institucion['geo_modo'] ?? 'off') as ModoGeo;
-          // Proximidad: cualquiera de las sedes activas. Exacta (simulada): el "lugar del registro" es la primera sede.
-          const activas = db.sedes.filter((x) => x['activa']);
-          const zonas: PuntoReferencia[] =
-            modo === 'exacta'
-              ? activas.slice(0, 1).map((x) => ({ lat: x['lat'] as number, lng: x['lng'] as number, radioM: (institucion['radio_exacto_m'] as number) ?? 40, nombre: 'Lugar del registro' }))
-              : activas.map((x) => ({ lat: x['lat'] as number, lng: x['lng'] as number, radioM: x['radio_m'] as number, nombre: x['nombre'] as string }));
-          const veredicto = evaluarEnZonas(modo, zonas, body['ubicacion'] as Ubicacion | undefined);
-
-          if (!veredicto.ok) {
-            return {
-              data: { ok: false, code: veredicto.code, message: mensajeGeo(veredicto.code, modo, 'alumno'), data: datosGeoRespuesta(modo, veredicto.zona, veredicto.distanciaM) },
-              error: null
-            };
-          }
-          const grupo = db.grupos[0];
-          return {
-            data: {
-              ok: true,
-              data: {
-                estado: 'puntual',
-                registrado_en: new Date().toISOString(),
-                grupo: { id: grupo['id'], nombre: grupo['nombre'] },
-                asignatura: null,
-                sesion: { id: 'dev-sesion' },
-                geo: modo === 'off' || !veredicto.zona ? null : datosGeoRespuesta(modo, veredicto.zona, veredicto.distanciaM)
-              }
-            },
-            error: null
-          };
-        }
-
-        if (nombre === 'pantalla-qr') {
-          // Simula una pantalla en horario: QR de prueba que vale para la simulación de registrar-asistencia.
-          const ahora = Date.now();
-          const institucion = db.instituciones[0];
-          if (!/^[0-9a-f]{48}$/.test(String(body['clave'] ?? ''))) {
-            return { data: { ok: false, code: 'pantalla_invalida', message: 'Este enlace de pantalla no es válido.' }, error: null };
-          }
-          return {
-            data: {
-              ok: true,
-              data: {
-                activo: true,
-                institucion: institucion['nombre'],
-                pantalla: 'Recepción (demostración)',
-                servidor_ahora: ahora,
-                horario: { nombre: 'Entrada', inicio: new Date(ahora - 10 * 60_000).toISOString(), fin: new Date(ahora + 50 * 60_000).toISOString(), tolerancia_min: 10 },
-                token: 'DEMO-HORARIO-' + Math.floor(ahora / 30_000),
-                token_expira_en: ahora + 30_000
-              }
-            },
-            error: null
-          };
-        }
-
         if (nombre === 'crear-institucion') {
           return { data: { ok: true, data: { institucion_id: db.instituciones[0]['id'] } }, error: null };
         }
@@ -615,6 +570,18 @@ export function crearClienteFalso(): SupabaseClient {
       }
     }
   };
+
+  if (sync) {
+    // toda operación que pueda modificar datos pasa por la sincronización
+    const flexible = cliente as unknown as {
+      rpc: (nombre: string, args?: Fila) => PromiseLike<unknown>;
+      functions: { invoke: (nombre: string, opciones?: { body?: Fila }) => PromiseLike<unknown> };
+    };
+    const rpc = flexible.rpc;
+    const invocar = flexible.functions.invoke;
+    flexible.rpc = (nombre, args) => sync.ejecutar(() => rpc(nombre, args));
+    flexible.functions.invoke = (nombre, opciones) => sync.ejecutar(() => invocar(nombre, opciones));
+  }
 
   return cliente as unknown as SupabaseClient;
 }

@@ -1,1 +1,8 @@
-<app-resultado-asistencia [resultado]="resultado()" />
+@if (eligiendo(); as token) {
+  <app-selector-persona-demo [token]="token" (elegida)="elegirPersona($event)" />
+} @else {
+  <app-resultado-asistencia [resultado]="resultado()" />
+  @if (como(); as nombre) {
+    <p class="como">Registrando como <strong>{{ nombre }}</strong> · <button type="button" (click)="cambiarPersona()">cambiar de persona</button></p>
+  }
+}

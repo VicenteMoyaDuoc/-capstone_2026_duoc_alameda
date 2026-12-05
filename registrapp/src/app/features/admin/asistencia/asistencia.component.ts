@@ -8,6 +8,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { ListaAsistenciaComponent } from '../../../shared/components/lista-asistencia/lista-asistencia.component';
 import { rangoDiaSantiagoUtc, hoyEnSantiago } from '../../../core/utils/zona-horaria';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 interface GrupoOpcion {
   id: string;
@@ -23,7 +25,7 @@ interface SesionDelDia {
 @Component({
   selector: 'app-admin-asistencia',
   standalone: true,
-  imports: [FormsModule, SelectModule, DatePickerModule, MessageModule, ListaAsistenciaComponent],
+  imports: [EstadoActualizacionComponent, FormsModule, SelectModule, DatePickerModule, MessageModule, ListaAsistenciaComponent],
   templateUrl: './asistencia.component.html',
   styleUrl: './asistencia.component.scss'
 })
@@ -39,6 +41,9 @@ export class AdminAsistenciaComponent {
 
   readonly cargandoSesiones = signal(false);
   readonly sesionesDelDia = signal<SesionDelDia[]>([]);
+
+  /** Las clases que se inician o se cierran aparecen solas (la lista de cada clase ya es en tiempo real). */
+  readonly auto = actualizacionAutomatica(() => this.cargarSesionesDelDia(true), 30_000);
 
   constructor() {
     this.cargarGrupos();
@@ -78,7 +83,8 @@ export class AdminAsistenciaComponent {
     this.cargando.set(false);
   }
 
-  private async cargarSesionesDelDia(): Promise<void> {
+  private async cargarSesionesDelDia(silencioso = false): Promise<void> {
+    if (silencioso && (this.cargando() || this.cargandoSesiones())) return;
     const grupoId = this.grupoSeleccionadoId();
 
     if (!grupoId) {
@@ -86,11 +92,11 @@ export class AdminAsistenciaComponent {
       return;
     }
 
-    this.cargandoSesiones.set(true);
+    if (!silencioso) this.cargandoSesiones.set(true);
 
     const { desde, hasta } = rangoDiaSantiagoUtc(this.fechaSeleccionada());
 
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('sesiones_asistencia')
       .select('id, inicio, cerrada_en')
       .eq('grupo_id', grupoId)
@@ -98,7 +104,9 @@ export class AdminAsistenciaComponent {
       .lt('inicio', hasta)
       .order('inicio', { ascending: false });
 
+    if (silencioso && error) throw error;
+    if (grupoId !== this.grupoSeleccionadoId()) return; // se eligió otro curso mientras tanto
     this.sesionesDelDia.set((data as SesionDelDia[]) ?? []);
-    this.cargandoSesiones.set(false);
+    if (!silencioso) this.cargandoSesiones.set(false);
   }
 }

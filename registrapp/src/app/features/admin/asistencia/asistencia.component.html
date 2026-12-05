@@ -1,6 +1,7 @@
 <div class="asistencia">
   <h1>Asistencia en vivo</h1>
   <p class="subtitulo">Mira las {{ terminologia.sesiones().toLowerCase() }} de cualquier {{ terminologia.grupo().toLowerCase() }} de tu institución</p>
+  <app-estado-actualizacion [auto]="auto" />
 
   @if (cargando()) {
     <p class="cargando">Cargando…</p>

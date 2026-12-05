@@ -12,11 +12,13 @@ import { requierenAtencion } from '../../../core/utils/asistencia-presentacion';
 import { ClaseAhoraComponent } from '../../../shared/components/clase-ahora/clase-ahora.component';
 import type { BloqueDetallado } from '../../../core/models/models';
 import { calcularMetricas, nivelAsistencia, type FilaDetalleAsistencia } from '../../../core/utils/metricas-asistencia';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 @Component({
   selector: 'app-inicio',
   standalone: true,
-  imports: [RouterLink, MarcoMovilComponent, ClaseAhoraComponent, AsistenciaAsignaturasComponent],
+  imports: [EstadoActualizacionComponent, RouterLink, MarcoMovilComponent, ClaseAhoraComponent, AsistenciaAsignaturasComponent],
   templateUrl: './inicio.component.html',
   styleUrl: './inicio.component.scss'
 })
@@ -41,6 +43,9 @@ export class InicioComponent {
   readonly atencion = computed(() => requierenAtencion(this.resumenes()));
   readonly ultimos = computed(() => [...this.filas()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 4));
 
+  /** Tu asistencia y la clase en curso se actualizan solas cada 30 s. */
+  readonly auto = actualizacionAutomatica(() => this.cargar(true), 30_000);
+
   constructor() {
     this.cargar();
   }
@@ -63,7 +68,7 @@ export class InicioComponent {
     return new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
   }
 
-  private async cargar(): Promise<void> {
+  private async cargar(silencioso = false): Promise<void> {
     const usuario = this.usuario;
     if (!usuario) {
       this.cargando.set(false);
@@ -74,7 +79,7 @@ export class InicioComponent {
       usuario.grupo_id ? this.supabase.from('grupos').select('nombre').eq('id', usuario.grupo_id).single() : Promise.resolve({ data: null }),
       // RLS limita v_asistencia_detalle a las propias filas de un miembro. El horario y el calendario son extras:
       // si no están disponibles, la pantalla sigue funcionando sin ellos.
-      this.asistencia.cargar(usuario),
+      this.asistencia.cargar(usuario, { estricto: silencioso }),
       this.horarios.sesionAbierta().catch(() => null)
     ]);
 

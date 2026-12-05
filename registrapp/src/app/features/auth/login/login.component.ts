@@ -9,16 +9,20 @@ import { AuthService } from '../../../core/services/auth.service';
 import { hayTokenPendiente } from '../../../core/utils/asistir-pendiente';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
 import { PaletaService } from '../../../core/services/paleta.service';
+import { environment } from '../../../../environments/environment';
+import { AccesoDemoComponent } from './acceso-demo/acceso-demo.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, InputTextModule, PasswordModule, ButtonModule, MessageModule],
+  imports: [ReactiveFormsModule, RouterLink, InputTextModule, PasswordModule, ButtonModule, MessageModule, AccesoDemoComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
 export class LoginComponent {
   readonly paleta = inject(PaletaService);
+  /** Versión de demostración (Docker): lista de accesos en lugar de correo y contraseña. */
+  readonly esDemo = environment.demo;
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

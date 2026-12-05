@@ -1,0 +1,153 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+}
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-border);
+
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitulo {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: var(--rp-text-muted);
+  }
+}
+
+.tipos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--rp-border);
+
+  .tipo {
+    font: inherit;
+    font-weight: 700;
+    padding: 9px;
+    background: var(--rp-surface);
+    color: var(--rp-text-muted);
+    border: 0;
+    cursor: pointer;
+
+    &.activo {
+      background: var(--rp-ink);
+      color: #fff;
+      box-shadow: inset 0 -3px 0 var(--rp-accent);
+    }
+  }
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rp-border);
+
+  li + li {
+    border-top: 1px solid var(--rp-border);
+  }
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--rp-surface);
+  color: var(--rp-text);
+  border: 0;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--rp-bg);
+  }
+
+  > i {
+    flex-shrink: 0;
+    font-size: 17px;
+  }
+
+  .flecha {
+    font-size: 14px;
+    color: var(--rp-text-muted);
+  }
+
+  .datos {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .titulo {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .persona {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rp-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .como {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--rp-text-muted);
+  }
+}
+
+.nota {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--rp-text-muted);
+}
+
+.celular {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px dashed var(--rp-border);
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    min-width: 0;
+  }
+
+  .direccion {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.reiniciar {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  color: var(--rp-text-muted);
+  cursor: pointer;
+}

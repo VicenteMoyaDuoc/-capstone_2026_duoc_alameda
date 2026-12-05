@@ -4,6 +4,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { calcularMetricas, type FilaDetalleAsistencia } from '../../../core/utils/metricas-asistencia';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 type NivelAsistencia = 'bien' | 'regular' | 'bajo' | 'sin-datos';
 
@@ -97,6 +99,7 @@ const DIAS_EN_GRAFICO = 14;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
+  imports: [EstadoActualizacionComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })
@@ -169,15 +172,19 @@ export class DashboardComponent {
     });
   });
 
+  /** Vuelve a pedir los datos cada 30 s sin recargar la página. */
+  readonly auto = actualizacionAutomatica(() => this.cargarDashboard(true), 30_000);
+
   constructor() {
     this.cargarDashboard();
   }
 
   recargar(): void {
-    this.cargarDashboard();
+    void this.auto.ahora();
   }
 
-  private async cargarDashboard(): Promise<void> {
+  /** `silencioso`: actualización de fondo; no muestra esqueletos y, si algo falla, conserva lo que se ve. */
+  private async cargarDashboard(silencioso = false): Promise<void> {
     const institucionId = this.auth.currentUser()?.institucion_id;
 
     if (!institucionId) {
@@ -185,8 +192,10 @@ export class DashboardComponent {
       return;
     }
 
-    this.cargando.set(true);
-    this.error.set(null);
+    if (!silencioso) {
+      this.cargando.set(true);
+      this.error.set(null);
+    }
 
     const inicioHoy = new Date();
     inicioHoy.setHours(0, 0, 0, 0);
@@ -224,6 +233,12 @@ export class DashboardComponent {
         .eq('institucion_id', institucionId)
         .gte('fecha', hace30DiasFecha)
     ]);
+
+    if (silencioso) {
+      const fallo = [grupos, miembros, responsables, sesionesHoyRes, resumenGrupo, detalle30d].find((r) => r.error);
+      if (fallo) throw fallo.error;
+      this.error.set(null);
+    }
 
     if (grupos.error) {
       this.error.set(glosaDe(grupos.error));

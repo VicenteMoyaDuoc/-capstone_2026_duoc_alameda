@@ -6,13 +6,15 @@ import type { ResumenAsistenciaClase } from '../../../core/utils/asistencia-asig
 import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { calcularMetricas, type EstadoAsistencia, type FilaDetalleAsistencia } from '../../../core/utils/metricas-asistencia';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 type Filtro = 'todos' | EstadoAsistencia;
 
 @Component({
   selector: 'app-historial',
   standalone: true,
-  imports: [MarcoMovilComponent, AsistenciaAsignaturasComponent],
+  imports: [EstadoActualizacionComponent, MarcoMovilComponent, AsistenciaAsignaturasComponent],
   templateUrl: './historial.component.html',
   styleUrl: './historial.component.scss'
 })
@@ -42,6 +44,9 @@ export class HistorialComponent {
     { id: 'ausente', nombre: 'Ausencias' }
   ];
 
+  /** Los registros nuevos aparecen solos, manteniendo el filtro elegido. */
+  readonly auto = actualizacionAutomatica(() => this.cargar(true), 30_000);
+
   constructor() {
     this.cargar();
   }
@@ -57,7 +62,7 @@ export class HistorialComponent {
     return new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
   }
 
-  private async cargar(): Promise<void> {
+  private async cargar(silencioso = false): Promise<void> {
     const usuario = this.auth.currentUser();
     if (!usuario) {
       this.cargando.set(false);
@@ -65,7 +70,7 @@ export class HistorialComponent {
     }
 
     // RLS limita v_asistencia_detalle a las propias filas de un miembro (Fase 5.5).
-    const datos = await this.asistencia.cargar(usuario);
+    const datos = await this.asistencia.cargar(usuario, { estricto: silencioso });
     this.filas.set(datos.filas);
     this.resumenes.set(datos.resumenes);
     this.cargando.set(false);

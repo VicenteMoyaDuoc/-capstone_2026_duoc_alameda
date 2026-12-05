@@ -196,7 +196,39 @@ Componente [`mapa-ubicacion`](src/app/shared/mapa-ubicacion/mapa-ubicacion.compo
 
 ## 8. Docker (versión de demostración)
 - Para que cualquiera pueda levantar y ver la app: `cd registrapp/docker`, `docker compose up --build` y abrir **http://localhost:8080**. **Guía paso a paso:** [`docker/README.md`](docker/README.md).
-- Todo está en la carpeta [`docker/`](docker/): `Dockerfile` (compila con Node 22 y sirve con nginx), `docker-compose.yml`, `Dockerfile.dockerignore`, `nginx.conf`, `demo.html` (portada para elegir rol) y la guía.
+- Todo está en la carpeta [`docker/`](docker/): `Dockerfile` (compila con Node 22 y sirve con nginx), `docker-compose.yml`, `Dockerfile.dockerignore`, `nginx.conf` y la guía.
+- **Pantalla de inicio de la demostración** ([`acceso-demo`](src/app/features/auth/login/acceso-demo/)): el mismo diseño del login, sin correo ni contraseña, con una sola tarjeta: pestañas **Empresa** (por defecto) / **Colegio** y la lista de accesos con la persona ficticia y cómo obtiene su acceso en la app real. Reemplaza la portada anterior de tarjetas. La cinta «cambiar de acceso» y cerrar sesión vuelven a la lista.
 - Es una **demostración**: configuración de compilación `demo` ([`environment.demo.ts`](src/environments/environment.demo.ts)), datos ficticios en memoria, sin cuentas, sin conexión a Supabase y **sin claves** en la imagen. El cliente de demostración ahora simula también el QR del profesor.
 - **Corrección:** en la compilación optimizada el mapa de respaldo (Leaflet) fallaba (`i.map is not a function`); ya funciona en [`mapa-ubicacion.component.ts`](src/app/shared/mapa-ubicacion/mapa-ubicacion.component.ts).
 - `xlsx` quedó fijado en la versión 0.20.3 (antes apuntaba a "latest", lo que rompería la instalación al publicarse una versión nueva).
+
+## 9. Actualización automática por AJAX (sin recargar la página)
+La app ya obtenía los datos con peticiones asíncronas (AJAX, vía `fetch` del cliente de Supabase). Ahora las pantallas de datos además **se vuelven a consultar solas**:
+
+| Pantalla | Cada cuánto |
+|---|---|
+| Admin · Dashboard | 30 s |
+| Admin · Reportes (incluye «Mínimo de asistencia») | 60 s, con los mismos filtros |
+| Admin · Solicitudes y la insignia del menú | 30 s |
+| Admin · Asistencia en vivo (clases nuevas del día; cada lista ya era en tiempo real) | 30 s |
+| Profesor · Solicitudes | 30 s |
+| Profesor · Asistencia de sus cursos | 60 s |
+| Alumno · Inicio e historial | 30 s |
+
+- También consultan al volver a la pestaña y al recuperar la conexión; **no** consultan con la pestaña oculta ni sin internet, y se detienen al salir de la pantalla.
+- Sin parpadeos: se mantienen los filtros y lo que se esté escribiendo. Si una consulta falla, se conservan los datos y se avisa.
+- Cada pantalla muestra «Se actualiza solo · actualizado hace…» (con botón «Actualizar»).
+- Código: [`actualizacion-automatica.ts`](src/app/core/utils/actualizacion-automatica.ts) (+ 5 pruebas) y [`estado-actualizacion`](src/app/shared/components/estado-actualizacion/).
+- Las pantallas de formularios (Usuarios, Cursos, Institución, Horarios) no se refrescan solas, para no pisar lo que se está editando. En la demostración de Docker no hay peticiones de red porque los datos son simulados en memoria.
+
+## 10. Demostración en red local: celulares escaneando el QR (Docker)
+
+**Importante sobre el QR:** levantada solo en `localhost` (`docker compose up`), la demostración muestra un QR que **no funciona desde un celular**, porque `localhost` apunta al propio teléfono y además falta HTTPS para la cámara y la ubicación. **Para el día de la demostración se utilizará una red local (LAN):** computador y celulares en la misma red, levantando con `powershell -File .\levantar-lan.ps1` desde `registrapp\docker`. En ese modo el QR lleva la IP del computador y se puede escanear. Probado con celulares simulados; falta probarlo con un teléfono físico.
+
+- **Datos compartidos entre dispositivos:** un servidor pequeño ([`servidor-demo.mjs`](docker/servidor-demo.mjs), contenedor `sincroniza`) reparte los cambios; la app los consulta por AJAX cada 3 s ([`sincronizacion-demo.ts`](src/app/core/dev/sincronizacion-demo.ts), 4 pruebas). Sin ese servidor, la app funciona como antes.
+- **HTTPS en la red local** (puerto 8443) con certificado creado al arrancar, y [`levantar-lan.ps1`](docker/levantar-lan.ps1) que detecta la IP del computador. El QR apunta a esa dirección aunque el computador use `localhost`.
+- **Al escanear** se elige el nombre de la persona y se registra su asistencia real en la demostración: QR con vencimiento, curso correcto, «ya registraste», a tiempo o tardanza y ubicación ([`asistencia-demo.ts`](src/app/core/dev/asistencia-demo.ts)). Aparece sola en la lista del profesor y en la vista del administrador.
+- Correcciones: volver a escanear en la misma pestaña ahora funciona; la carga masiva de usuarios en empresas acepta la columna «departamento» además de «curso».
+- Guía para el día: [`docker/README.md`](docker/README.md#día-de-la-demostración-celulares-en-la-red-local).
+- **Probado en el Docker:** 25 acciones de las secciones (carga masiva de usuarios y de horarios, exportes Excel y PDF, calendario, planificación, solicitudes, sedes, QR automático…) y el flujo computador + celulares simulados leyendo el QR de la pantalla. Falta probarlo con un teléfono físico.
+

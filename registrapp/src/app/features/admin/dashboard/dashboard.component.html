@@ -3,9 +3,10 @@
     <div>
       <h1>Dashboard</h1>
       <p class="subtitulo">Resumen de tu institución · últimos 30 días</p>
+      <app-estado-actualizacion [auto]="auto" [conBoton]="false" />
     </div>
-    <button type="button" class="boton-recargar" (click)="recargar()" [disabled]="cargando()" aria-label="Actualizar datos">
-      <i class="pi pi-refresh" [class.girando]="cargando()"></i>
+    <button type="button" class="boton-recargar" (click)="recargar()" [disabled]="cargando() || auto.actualizando()" aria-label="Actualizar datos">
+      <i class="pi pi-refresh" [class.girando]="cargando() || auto.actualizando()"></i>
       <span>Actualizar</span>
     </button>
   </header>

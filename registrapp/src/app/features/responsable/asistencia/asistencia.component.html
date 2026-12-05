@@ -5,6 +5,8 @@
     <p class="bajada">Quién va bien y quién está cerca de quedar bajo el {{ palabraMinimo().toLowerCase() }} exigido.</p>
   </div>
 
+  <app-estado-actualizacion [auto]="auto" />
+
   @if (cargando()) {
     <p class="cargando">Cargando…</p>
   } @else {
