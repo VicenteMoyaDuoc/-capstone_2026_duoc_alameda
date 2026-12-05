@@ -1,0 +1,31 @@
+# registrApp — demostración con Docker. Guía completa en README.md (esta carpeta).
+#
+# Desde esta carpeta (docker, en la raíz del repositorio):
+#   Solo en este computador:   docker compose up --build          →  http://localhost:8080
+#   Con celulares (red local): powershell -File .\levantar-lan.ps1 →  https://IP-DEL-COMPUTADOR:8443
+#   Detener:                   docker compose down
+name: registrapp-demo
+
+services:
+  registrapp:
+    build:
+      context: ..                    # la raíz del repositorio (el código está en registrapp)
+      dockerfile: docker/Dockerfile
+      target: web
+    image: registrapp-demo
+    ports:
+      - "8080:80"                    # HTTP, para este computador
+      - "8443:443"                   # HTTPS, para los celulares de la red local
+    environment:
+      LAN_IP: ${LAN_IP:-}            # IP de este computador en la red (la pone levantar-lan.ps1)
+    depends_on:
+      - sincroniza
+
+  sincroniza:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: sincroniza
+    image: registrapp-demo-sincroniza
+    environment:
+      LAN_IP: ${LAN_IP:-}

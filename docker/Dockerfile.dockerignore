@@ -1,0 +1,17 @@
+# A Docker solo se envían la aplicación y esta carpeta (las rutas son relativas a la raíz del repositorio).
+*
+!registrapp
+!docker
+registrapp/node_modules
+registrapp/dist
+registrapp/.angular
+registrapp/out-tsc
+registrapp/coverage
+registrapp/.vscode
+registrapp/.vercel
+registrapp/.env*
+registrapp/e2e
+registrapp/diseno
+registrapp/respaldos
+**/*.mp4
+**/*.log
