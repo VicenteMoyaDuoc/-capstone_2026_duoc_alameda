@@ -229,6 +229,6 @@ La app ya obtenía los datos con peticiones asíncronas (AJAX, vía `fetch` del 
 - **HTTPS en la red local** (puerto 8443) con certificado creado al arrancar, y [`levantar-lan.ps1`](docker/levantar-lan.ps1) que detecta la IP del computador. El QR apunta a esa dirección aunque el computador use `localhost`.
 - **Al escanear** se elige el nombre de la persona y se registra su asistencia real en la demostración: QR con vencimiento, curso correcto, «ya registraste», a tiempo o tardanza y ubicación ([`asistencia-demo.ts`](src/app/core/dev/asistencia-demo.ts)). Aparece sola en la lista del profesor y en la vista del administrador.
 - Correcciones: volver a escanear en la misma pestaña ahora funciona; la carga masiva de usuarios en empresas acepta la columna «departamento» además de «curso».
-- Guía para el día: [`docker/README.md`](docker/README.md#día-de-la-demostración-celulares-en-la-red-local).
+- Guía para el día: [`docker/README.md`](docker/README.md#5-cómo-hacemos-la-demostración-con-celulares).
 - **Probado en el Docker:** 25 acciones de las secciones (carga masiva de usuarios y de horarios, exportes Excel y PDF, calendario, planificación, solicitudes, sedes, QR automático…) y el flujo computador + celulares simulados leyendo el QR de la pantalla. Falta probarlo con un teléfono físico.
 
