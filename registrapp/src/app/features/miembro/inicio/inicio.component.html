@@ -8,6 +8,8 @@
     </p>
   </div>
 
+  <app-estado-actualizacion [auto]="auto" />
+
   @if (!cargando()) {
     <app-clase-ahora [bloques]="bloques()" [sesion]="sesionAbierta()" />
   }

@@ -1,0 +1,46 @@
+<section class="acceso">
+  <header>
+    <h1>Ingresar</h1>
+    <p class="subtitulo">Demostración con datos ficticios: sin correo ni contraseña. Elige cómo entrar.</p>
+  </header>
+
+  <div class="tipos" role="tablist" aria-label="Tipo de cuenta">
+    @for (t of tipos; track t.valor) {
+      <button type="button" role="tab" class="tipo" [class.activo]="tipo() === t.valor" [attr.aria-selected]="tipo() === t.valor" (click)="elegirTipo(t.valor)">
+        {{ t.etiqueta }}
+      </button>
+    }
+  </div>
+
+  <ul class="lista">
+    @for (a of accesos(); track a.titulo) {
+      <li>
+        <button type="button" class="fila" (click)="entrar(a)">
+          <i class="pi {{ a.icono }}" aria-hidden="true"></i>
+          <span class="datos">
+            <span class="titulo">{{ a.titulo }}</span>
+            <span class="persona">{{ a.persona }}</span>
+            <span class="como">{{ a.comoIngresa }}</span>
+          </span>
+          <i class="pi pi-angle-right flecha" aria-hidden="true"></i>
+        </button>
+      </li>
+    }
+  </ul>
+
+  @if (lan(); as direccion) {
+    <div class="celular">
+      <qrcode [qrdata]="direccion" [width]="96" [margin]="1" [errorCorrectionLevel]="'M'" />
+      <p>
+        <strong>Celulares en la misma red:</strong> <span class="direccion">{{ direccion }}</span><br />
+        La primera vez el navegador advierte por el certificado: «Configuración avanzada → Continuar».
+      </p>
+    </div>
+  }
+
+  <button type="button" class="reiniciar" (click)="reiniciar()" [disabled]="reiniciando()">Reiniciar los datos de la demostración</button>
+
+  <p class="nota">
+    Para probar «estás en la sede», simula la ubicación en Chrome (Ctrl+Shift+I → Sensores): {{ sedeParaProbar() }}.
+  </p>
+</section>

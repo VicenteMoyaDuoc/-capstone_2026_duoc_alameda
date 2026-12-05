@@ -23,6 +23,7 @@ import type { BloqueDetallado } from '../../../core/models/models';
 import { pestanasResponsable } from '../pestanas';
 import { ahoraDelHorario, estadoDelHorario, formatoHora, momentoEnSantiago, textoCuando } from '../../../core/utils/horario';
 import { ahoraServidor, calcularDesfaseServidor, formatearDuracion } from '../../../core/utils/reloj-servidor';
+import { origenQr } from '../../../core/utils/origen-qr';
 
 /**
  * Fase 4 (ampliación) — una opción del selector: o bien un curso completo del que el responsable es
@@ -132,7 +133,7 @@ export class PanelComponent {
 
   get qrUrl(): string {
     const token = this.token();
-    return token ? `${location.origin}/asistir#t=${token}` : '';
+    return token ? `${origenQr()}/asistir#t=${token}` : '';
   }
 
   tituloBloque(bloque: BloqueDetallado): string {

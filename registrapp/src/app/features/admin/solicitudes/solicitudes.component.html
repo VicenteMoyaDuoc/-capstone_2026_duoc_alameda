@@ -1,5 +1,6 @@
 <h1>Solicitudes</h1>
 <p class="subtitulo">Los {{ terminologia.responsables().toLowerCase() }} te piden asignaturas o te escriben mensajes. Respóndeles aquí mismo.</p>
+<app-estado-actualizacion [auto]="auto" />
 
 @if (mensaje(); as m) {
   <p-message [severity]="m.tipo" [text]="m.texto" styleClass="mensaje" />

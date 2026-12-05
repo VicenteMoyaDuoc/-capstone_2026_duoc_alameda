@@ -73,7 +73,8 @@ export class SolicitudesService {
   }
 
   async actualizarPendientes(): Promise<void> {
-    const { count } = await this.supabase.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente');
+    const { count, error } = await this.supabase.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente');
+    if (error) return; // se conserva la cifra anterior
     this.pendientes.set(count ?? 0);
   }
 

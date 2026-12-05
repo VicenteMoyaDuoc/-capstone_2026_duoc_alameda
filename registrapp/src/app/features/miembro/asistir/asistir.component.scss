@@ -1,3 +1,20 @@
 :host {
   display: block;
 }
+
+// solo demostración
+.como {
+  margin: 0 0 90px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--rp-text-muted);
+
+  button {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}

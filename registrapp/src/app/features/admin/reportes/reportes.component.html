@@ -1,6 +1,7 @@
 <div class="reportes">
   <h1>Reportes</h1>
   <p class="subtitulo">{{ terminologia.esEducativa() ? 'Asistencia por ' + terminologia.grupo().toLowerCase() + ', asignatura y ' + terminologia.miembro().toLowerCase() : 'Asistencia por ' + terminologia.grupo().toLowerCase() + ' y por ' + terminologia.miembro().toLowerCase() }}</p>
+  <app-estado-actualizacion [auto]="auto" />
 
   @if (cargandoFiltros()) {
     <p class="cargando">Cargando…</p>

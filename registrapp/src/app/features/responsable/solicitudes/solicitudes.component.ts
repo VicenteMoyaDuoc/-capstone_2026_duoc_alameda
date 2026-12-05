@@ -11,6 +11,8 @@ import { TerminologiaService } from '../../../core/services/terminologia.service
 import { SolicitudesService, type Solicitud, type TipoSolicitud } from '../../../core/services/solicitudes.service';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
 import { pestanasResponsable } from '../pestanas';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 interface OpcionGrupo {
   id: string;
@@ -20,7 +22,7 @@ interface OpcionGrupo {
 @Component({
   selector: 'app-solicitudes-responsable',
   standalone: true,
-  imports: [FormsModule, SelectModule, InputTextModule, ButtonModule, MessageModule, MarcoMovilComponent],
+  imports: [EstadoActualizacionComponent, FormsModule, SelectModule, InputTextModule, ButtonModule, MessageModule, MarcoMovilComponent],
   templateUrl: './solicitudes.component.html',
   styleUrl: './solicitudes.component.scss'
 })
@@ -61,6 +63,9 @@ export class SolicitudesResponsableComponent {
     const nombreOk = this.nombre().trim().length >= 2;
     return this.tipoActual() === 'asignatura' ? nombreOk : nombreOk && this.detalle().trim().length >= 3;
   });
+
+  /** Las respuestas del administrador aparecen solas, sin tocar el formulario. */
+  readonly auto = actualizacionAutomatica(async () => this.lista.set(await this.servicio.listar()), 30_000);
 
   constructor() {
     this.cargar();

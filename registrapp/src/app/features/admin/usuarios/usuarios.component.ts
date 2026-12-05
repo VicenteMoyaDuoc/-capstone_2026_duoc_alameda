@@ -394,7 +394,8 @@ export class UsuariosComponent {
       const correo = String(fila['correo'] ?? '').trim().toLowerCase();
       const nombre_completo = String(fila['nombre_completo'] ?? '').trim();
       const rol = String(fila['rol'] ?? '').trim().toLowerCase();
-      const curso = String(fila['curso'] ?? '').trim();
+      // en empresas se acepta también el encabezado «departamento»
+      const curso = String(fila['curso'] || fila['departamento'] || '').trim();
 
       if (!correo || !nombre_completo || !rol) {
         errores.push(`Fila ${numeroFila}: faltan datos obligatorios (correo, nombre o rol).`);

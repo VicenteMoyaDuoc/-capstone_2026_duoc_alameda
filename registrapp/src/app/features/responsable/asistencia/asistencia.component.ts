@@ -23,6 +23,8 @@ import {
   type FilaAlumnoAsistencia
 } from '../../../core/utils/asistencia-presentacion';
 import { pestanasResponsable } from '../pestanas';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 type Filtro = 'todos' | 'atencion' | 'bajo';
 
@@ -33,7 +35,7 @@ type Filtro = 'todos' | 'atencion' | 'bajo';
 @Component({
   selector: 'app-asistencia-responsable',
   standalone: true,
-  imports: [FormsModule, MessageModule, MarcoMovilComponent, SelectorClaseComponent],
+  imports: [EstadoActualizacionComponent, FormsModule, MessageModule, MarcoMovilComponent, SelectorClaseComponent],
   templateUrl: './asistencia.component.html',
   styleUrl: './asistencia.component.scss'
 })
@@ -81,6 +83,9 @@ export class AsistenciaResponsableComponent {
         (filtro === 'atencion' && a.resumen.estado === 'riesgo')
     );
   });
+
+  /** Actualiza los porcentajes de la clase elegida cada 60 s sin recargar la página. */
+  readonly auto = actualizacionAutomatica(() => this.cargarAlumnos(true), 60_000);
 
   constructor() {
     this.cargar();
@@ -140,15 +145,18 @@ export class AsistenciaResponsableComponent {
     }
   }
 
-  private async cargarAlumnos(): Promise<void> {
+  private async cargarAlumnos(silencioso = false): Promise<void> {
     const opcion = this.opcionActual();
     if (!opcion) {
       this.alumnos.set([]);
       return;
     }
+    if (silencioso && (this.cargando() || this.cargandoAlumnos())) return;
 
-    this.cargandoAlumnos.set(true);
-    this.error.set(null);
+    if (!silencioso) {
+      this.cargandoAlumnos.set(true);
+      this.error.set(null);
+    }
     try {
       // RLS limita la vista a las clases del responsable; se pagina porque PostgREST entrega 1000 filas por respuesta
       const filas = await traerTodo<FilaDetalleAsistencia>((desde, hasta) => {
@@ -157,6 +165,8 @@ export class AsistenciaResponsableComponent {
         return conAsignatura.order('inicio').range(desde, hasta) as never;
       });
 
+      if (opcion.id !== this.opcionId()) return; // se eligió otra clase mientras tanto
+      this.error.set(null);
       const hoy = momentoEnSantiago(ahoraDelHorario()).fecha;
       this.alumnos.set(
         resumirAlumnos(
@@ -171,11 +181,12 @@ export class AsistenciaResponsableComponent {
           }
         )
       );
-    } catch {
+    } catch (error) {
+      if (silencioso) throw error;
       this.alumnos.set([]);
       this.error.set('No pudimos cargar la asistencia de esa clase. Intenta de nuevo en un momento.');
     } finally {
-      this.cargandoAlumnos.set(false);
+      if (!silencioso) this.cargandoAlumnos.set(false);
     }
   }
 }

@@ -34,7 +34,28 @@ export const ID_DEV_POR_ROL: Record<Rol, string> = {
   miembro: uuid(10)
 };
 
+/** Demostración: persona elegida en este dispositivo (por ejemplo, en un celular al escanear). */
+export function personaElegida(): Usuario | null {
+  if (!environment.demo) return null;
+  try {
+    const texto = localStorage.getItem('devUsuario');
+    return texto ? (JSON.parse(texto) as Usuario) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La fila de quien está usando la app en la demostración. */
+export function usuarioDemoActual(db: BaseDeDatosDev): Fila {
+  const rol = rolFalsoActivo() ?? 'miembro';
+  const elegida = personaElegida();
+  if (elegida && elegida.rol === rol) return db.usuarios.find((u) => u['id'] === elegida.id) ?? (elegida as unknown as Fila);
+  return db.usuarios.find((u) => u['id'] === ID_DEV_POR_ROL[rol])!;
+}
+
 export function usuarioDevPorRol(rol: Rol): Usuario {
+  const elegida = personaElegida();
+  if (elegida && elegida.rol === rol) return elegida;
   const fila = crearBaseDeDatosDev().usuarios.find((u) => u['id'] === ID_DEV_POR_ROL[rol])!;
   return fila as unknown as Usuario;
 }
@@ -54,6 +75,8 @@ export interface BaseDeDatosDev {
   sedes: Fila[];
   horarios_qr: Fila[];
   pantallas_qr: Fila[];
+  /** Solo demostración: los códigos QR vigentes (el servidor real los firma). */
+  tokens_demo: Fila[];
 }
 
 /** Solo desarrollo: `localStorage.setItem('devGeoModo','exacta')` para probar otro modo de verificación de ubicación. */
@@ -69,10 +92,13 @@ function geoModoDev(): 'off' | 'proximidad' | 'exacta' {
 /** Solo desarrollo: `localStorage.setItem('devTipo','corporativa')` para ver la app como empresa. */
 function tipoDevActivo(): 'educativa' | 'corporativa' {
   try {
-    return localStorage.getItem('devTipo') === 'corporativa' ? 'corporativa' : 'educativa';
+    const guardado = localStorage.getItem('devTipo');
+    if (guardado) return guardado === 'corporativa' ? 'corporativa' : 'educativa';
   } catch {
-    return 'educativa';
+    // sin almacenamiento
   }
+  // la demostración (Docker) parte como empresa
+  return environment.demo ? 'corporativa' : 'educativa';
 }
 
 const HORAS_DE_CLASE: [string, string][] = [
@@ -443,7 +469,8 @@ export function crearBaseDeDatosDev(): BaseDeDatosDev {
     solicitudes,
     sedes,
     horarios_qr,
-    pantallas_qr: []
+    pantallas_qr: [],
+    tokens_demo: []
   };
 }
 

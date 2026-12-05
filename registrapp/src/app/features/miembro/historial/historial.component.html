@@ -4,6 +4,8 @@
     <p class="bajada">Tu porcentaje por {{ terminologia.esEducativa() ? 'asignatura' : 'departamento' }} y tus {{ terminologia.sesiones().toLowerCase() }} registradas</p>
   </div>
 
+  <app-estado-actualizacion [auto]="auto" />
+
   <section class="m-tarjeta resumen">
     @if (cargando()) {
       <div class="skel"></div>

@@ -1,9 +1,9 @@
 // Solo en la versión de demostración (Docker)
 .cinta-demo {
   position: fixed;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
+  // abajo a la derecha, por encima de las pestañas del teléfono: así no tapa el logo ni los botones de arriba
+  right: 10px;
+  bottom: 74px;
   z-index: 1200;
   max-width: calc(100vw - 24px);
   white-space: nowrap;

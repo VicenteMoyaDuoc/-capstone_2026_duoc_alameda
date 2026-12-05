@@ -30,6 +30,8 @@ import {
 } from '../../../core/utils/metricas-asistencia';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
 import { AlumnosBajoMinimoComponent } from './alumnos-bajo-minimo.component';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 export interface VistaReporte {
   id: string;
@@ -90,7 +92,7 @@ function hoyEnSantiago(): Date {
 @Component({
   selector: 'app-reportes',
   standalone: true,
-  imports: [
+  imports: [EstadoActualizacionComponent, 
     CommonModule,
     FormsModule,
     SelectModule,
@@ -243,6 +245,10 @@ export class ReportesComponent {
 
   readonly nivelAsistencia = nivelAsistencia;
 
+  /** Repite la consulta con los mismos filtros cada 60 s sin recargar la página. */
+  readonly auto = actualizacionAutomatica(() => this.consultar(true), 60_000);
+  private consultaNumero = 0;
+
   constructor() {
     this.cargarGrupos();
   }
@@ -342,19 +348,31 @@ export class ReportesComponent {
     };
   }
 
-  private async consultar(): Promise<void> {
-    this.cargando.set(true);
-    this.error.set(null);
+  private async consultar(silencioso = false): Promise<void> {
+    // de fondo no se consulta mientras se está cargando o exportando
+    if (silencioso && (!this.huboConsulta() || this.cargando() || this.exportando())) return;
+
+    const numero = ++this.consultaNumero;
+    if (!silencioso) {
+      this.cargando.set(true);
+      this.error.set(null);
+    }
 
     try {
       const filas = await this.reportesService.obtenerTodo(this.filtrosActuales());
+      if (numero !== this.consultaNumero) return; // cambiaron los filtros mientras tanto
       this.datos.set(filas);
+      this.error.set(null);
     } catch (error) {
+      if (silencioso) throw error;
+      if (numero !== this.consultaNumero) return;
       this.error.set(glosaDe(error));
       this.datos.set([]);
     } finally {
-      this.huboConsulta.set(true);
-      this.cargando.set(false);
+      if (!silencioso) {
+        this.huboConsulta.set(true);
+        this.cargando.set(false);
+      }
     }
   }
 

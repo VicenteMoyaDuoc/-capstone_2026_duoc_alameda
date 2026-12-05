@@ -30,11 +30,15 @@ export class AsistenciaPersonaService {
   private readonly horarios = inject(HorarioService);
   private readonly calendario = inject(CalendarioAcademicoService);
 
-  async cargar(usuario: { id: string; institucion_id: string | null }): Promise<AsistenciaDePersona> {
+  /** `estricto`: si no se pueden leer los registros, falla en vez de devolver una lista vacía (al actualizar de fondo). */
+  async cargar(usuario: { id: string; institucion_id: string | null }, { estricto = false } = {}): Promise<AsistenciaDePersona> {
     const [filas, bloques, contexto] = await Promise.all([
       traerTodo<FilaDetalleAsistencia>((desde, hasta) =>
         this.supabase.from('v_asistencia_detalle').select('*').eq('usuario_id', usuario.id).order('inicio').range(desde, hasta) as never
-      ).catch(() => [] as FilaDetalleAsistencia[]),
+      ).catch((error) => {
+        if (estricto) throw error;
+        return [] as FilaDetalleAsistencia[];
+      }),
       this.horarios.cargar().catch(() => [] as BloqueDetallado[]),
       this.calendario.cargarContexto(usuario.institucion_id).catch(() => CONTEXTO_VACIO)
     ]);

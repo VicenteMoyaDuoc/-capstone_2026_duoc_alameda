@@ -4,6 +4,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { SolicitudesService } from '../../../core/services/solicitudes.service';
 import { PaletaService } from '../../../core/services/paleta.service';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
 
 @Component({
   selector: 'app-admin-layout',
@@ -18,6 +19,9 @@ export class AdminLayoutComponent {
   readonly terminologia = inject(TerminologiaService);
   readonly solicitudes = inject(SolicitudesService);
   readonly menuAbierto = signal(false);
+
+  /** La insignia roja de solicitudes pendientes se actualiza sola. */
+  private readonly autoPendientes = actualizacionAutomatica(() => this.solicitudes.actualizarPendientes(), 30_000);
 
   constructor() {
     this.solicitudes.actualizarPendientes();

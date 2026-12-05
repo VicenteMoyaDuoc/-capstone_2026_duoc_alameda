@@ -7,13 +7,15 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TerminologiaService } from '../../../core/services/terminologia.service';
 import { SolicitudesService, type Solicitud } from '../../../core/services/solicitudes.service';
 import { glosaDe } from '../../../core/errores/catalogo-errores';
+import { actualizacionAutomatica } from '../../../core/utils/actualizacion-automatica';
+import { EstadoActualizacionComponent } from '../../../shared/components/estado-actualizacion/estado-actualizacion.component';
 
 type Vista = 'pendientes' | 'resueltas';
 
 @Component({
   selector: 'app-solicitudes-admin',
   standalone: true,
-  imports: [FormsModule, ButtonModule, MessageModule],
+  imports: [EstadoActualizacionComponent, FormsModule, ButtonModule, MessageModule],
   templateUrl: './solicitudes.component.html',
   styleUrl: './solicitudes.component.scss'
 })
@@ -38,6 +40,9 @@ export class SolicitudesAdminComponent {
   readonly pendientes = computed(() => this.todas().filter((s) => s.estado === 'pendiente'));
   readonly resueltas = computed(() => this.todas().filter((s) => s.estado !== 'pendiente'));
   readonly visibles = computed(() => (this.vista() === 'pendientes' ? this.pendientes() : this.resueltas()));
+
+  /** Las solicitudes nuevas aparecen solas; lo que se está escribiendo no se pierde. */
+  readonly auto = actualizacionAutomatica(() => this.cargar(true), 30_000);
 
   constructor() {
     this.cargar();
@@ -104,7 +109,8 @@ export class SolicitudesAdminComponent {
     }
   }
 
-  private async cargar(): Promise<void> {
+  private async cargar(silencioso = false): Promise<void> {
+    if (silencioso && this.procesandoId()) return;
     const institucionId = this.auth.currentUser()?.institucion_id;
     if (!institucionId) {
       this.cargando.set(false);
@@ -118,11 +124,14 @@ export class SolicitudesAdminComponent {
         this.supabase.from('usuarios').select('id, nombre_completo').eq('institucion_id', institucionId).eq('rol', 'responsable')
       ]);
 
+      if (grupos.error || usuarios.error) throw grupos.error ?? usuarios.error;
+
       this.nombresGrupo.set(new Map(((grupos.data as { id: string; nombre: string }[]) ?? []).map((g) => [g.id, g.nombre])));
       this.nombresUsuario.set(new Map(((usuarios.data as { id: string; nombre_completo: string }[]) ?? []).map((u) => [u.id, u.nombre_completo])));
       this.todas.set(solicitudes);
       this.servicio.pendientes.set(solicitudes.filter((s) => s.estado === 'pendiente').length);
     } catch (error) {
+      if (silencioso) throw error;
       this.mensaje.set({ tipo: 'error', texto: glosaDe(error) });
     } finally {
       this.cargando.set(false);
