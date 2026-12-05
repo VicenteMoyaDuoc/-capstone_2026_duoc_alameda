@@ -20,7 +20,7 @@ export async function leerFilasDeArchivo(archivo: File): Promise<Record<string, 
     } catch {
       texto = new TextDecoder('windows-1252').decode(bytes);
     }
-    libro = XLSX.read(texto.replace(/^﻿/, ''), { type: 'string' });
+    libro = XLSX.read(texto.replace(/^\uFEFF/, ''), { type: 'string' });
   } else {
     libro = XLSX.read(bytes, { type: 'array' });
   }

@@ -86,7 +86,8 @@ export class AlumnosBajoMinimoComponent {
       const asignaturaId = this.asignaturaId();
       if (grupoId) void this.cargar(grupoId, asignaturaId);
       else this.resultado.set([]);
-    });
+      // escribe señales al reaccionar al curso elegido: Angular 18 exige permitirlo (si no, NG0600)
+    }, { allowSignalWrites: true });
   }
 
   palabraMinimo(): string {

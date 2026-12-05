@@ -232,3 +232,12 @@ La app ya obtenía los datos con peticiones asíncronas (AJAX, vía `fetch` del 
 - Guía para el día: [`docker/README.md`](docker/README.md#5-cómo-hacemos-la-demostración-con-celulares).
 - **Probado en el Docker:** 25 acciones de las secciones (carga masiva de usuarios y de horarios, exportes Excel y PDF, calendario, planificación, solicitudes, sedes, QR automático…) y el flujo computador + celulares simulados leyendo el QR de la pantalla. Falta probarlo con un teléfono físico.
 
+
+## 11. Revisión final y correcciones (versión de entrega)
+Revisión completa del repositorio antes de la entrega, con la demostración corriendo en local y las pruebas automáticas:
+
+- **Pruebas:** 300 del frontend y 41 de las Edge Functions (Deno, con verificación de tipos); todas pasan.
+- **Corrección:** al abrir **Admin → Reportes** sin elegir curso o departamento aparecía el error `NG0600` en la consola (el reporte de alumnos bajo el mínimo escribía una señal dentro de un `effect` sin permitirlo). Ya no ocurre ([`alumnos-bajo-minimo.component.ts`](src/app/features/admin/reportes/alumnos-bajo-minimo.component.ts)).
+- **Corrección:** la prueba `geo.test.ts` no pasaba la verificación de tipos de Deno porque su valor de referencia no incluía `geo_zonas`; ahora está tipado como `GeoDeSesion`.
+- **Limpieza:** la expresión que quita la marca BOM al leer un CSV usa el escape `﻿` en vez del carácter invisible ([`leer-tabla.ts`](src/app/core/utils/leer-tabla.ts)), y se quitó un import sin usar en el panel del responsable.
+- **Pendiente conocido:** probar la demostración en red local con un teléfono físico y el servidor real (Supabase) con cuentas reales.

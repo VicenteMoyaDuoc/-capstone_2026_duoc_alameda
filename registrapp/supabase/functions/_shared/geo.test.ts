@@ -11,6 +11,7 @@ import {
   resolverGeoDeSesion,
   zonasDeSesion,
   type ConfigGeoInstitucion,
+  type GeoDeSesion,
   type PuntoReferencia,
   type SedeConfig
 } from './geo.ts';
@@ -89,7 +90,7 @@ const PROVIDENCIA: SedeConfig = { nombre: 'Sede Providencia', lat: -33.4255, lng
 
 const configBase: ConfigGeoInstitucion = { geo_modo: 'off', radio_exacto_m: 40, sedes: [ALAMEDA] };
 
-const SIN_GEO = { geo_modo: 'off', geo_lat: null, geo_lng: null, geo_radio_m: null, geo_zonas: null };
+const SIN_GEO: GeoDeSesion = { geo_modo: 'off', geo_lat: null, geo_lng: null, geo_radio_m: null, geo_zonas: null };
 
 Deno.test('sesión en modo off: no guarda punto', () => {
   assertEquals(resolverGeoDeSesion(configBase, undefined), { ok: true, sesion: SIN_GEO });
